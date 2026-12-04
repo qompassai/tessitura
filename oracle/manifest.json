@@ -1,0 +1,157 @@
+{
+ "format": "tessitura-oracle-manifest/1",
+ "entries": [
+  {
+   "oracle": "O1",
+   "role": "heir spec of record (input oracle)",
+   "host": "primo",
+   "path": "/home/phaedrus/.local/share/pax/desperado-25d-spike-20261204/heir/work/heir_spec.json",
+   "sha256": "6ff25c95127f18a6d85cc27868ac75396186739481d21202a25a4a9bda6b6b3b",
+   "bytes": 21253
+  },
+  {
+   "oracle": "O1",
+   "role": "heir GLB of record (output oracle)",
+   "host": "primo",
+   "path": "/home/phaedrus/.local/share/pax/desperado-25d-spike-20261204/heir/out/heir_rigged.glb",
+   "sha256": "ce9a308970f9a766bcb51d0f3d2e1601548dbd762adaeaf7e3fc1eae90a7c9de",
+   "bytes": 3085828
+  },
+  {
+   "oracle": "O2",
+   "role": "batch-2 expect dump (sadie)",
+   "host": "primo",
+   "path": "/home/phaedrus/.local/share/pax/fleet-rigs-batch2-20261201/sadie/evidence/expect.json",
+   "sha256": "05c223985b80eba246dc59e01744839e92d28679ba6c899665b59e00ff65ab00",
+   "bytes": 5469
+  },
+  {
+   "oracle": "O2",
+   "role": "batch-2 export census (sadie)",
+   "host": "primo",
+   "path": "/home/phaedrus/.local/share/pax/fleet-rigs-batch2-20261201/sadie/evidence/census.json",
+   "sha256": "79ff4872ee43fae2aafe858f74167939bcd90973e7c23d0dca4ff9c740090653",
+   "bytes": 181
+  },
+  {
+   "oracle": "O2",
+   "role": "batch-2 bend battery (sadie)",
+   "host": "primo",
+   "path": "/home/phaedrus/.local/share/pax/fleet-rigs-batch2-20261201/sadie/evidence/battery.json",
+   "sha256": "3527eec0818ffea1fa46b6febe2b7928ade9b46e26416b26ec4b947edaf59aaa",
+   "bytes": 1921
+  },
+  {
+   "oracle": "O3",
+   "role": "batch-1 expect dump (katya)",
+   "host": "primo",
+   "path": "/home/phaedrus/.local/share/pax/fleet-rigs-batch1-20261201/katya/evidence/expect.json",
+   "sha256": "ee8b3851537ba8cfedcaa84bc96796f1dbcdea97bce82eafdc4b1fcede4f1cc4",
+   "bytes": 2902
+  },
+  {
+   "oracle": "O3",
+   "role": "batch-1 export census (katya)",
+   "host": "primo",
+   "path": "/home/phaedrus/.local/share/pax/fleet-rigs-batch1-20261201/katya/evidence/census_final.json",
+   "sha256": "8eae23759b8360a98a22cb31fa579b980c368a5b98c84d52326a284c23111474",
+   "bytes": 6076
+  },
+  {
+   "oracle": "O4",
+   "role": "T1 reference dump heir (batch-2 builder)",
+   "host": "primo",
+   "path": "/home/phaedrus/.local/share/pax/tessitura-t1-20261204/dumps/heir-b2.json",
+   "sha256": "60a2e8378b19663aedfcccc26ee4f44e1a07a28b379d592abe49cb33cb0b5b7a",
+   "bytes": 5079586
+  },
+  {
+   "oracle": "O4",
+   "role": "T1 reference dump sadie (batch-2 builder)",
+   "host": "primo",
+   "path": "/home/phaedrus/.local/share/pax/tessitura-t1-20261204/dumps/sadie-b2.json",
+   "sha256": "4915821dcb8e7ff344fa3ef2a9df8f88005736b7cbbe767c7846324a41b692e6",
+   "bytes": 5415477
+  },
+  {
+   "oracle": "O4",
+   "role": "T1 reference dump katya (batch-1 builder)",
+   "host": "primo",
+   "path": "/home/phaedrus/.local/share/pax/tessitura-t1-20261204/dumps/katya-b1.json",
+   "sha256": "de4058db59ab6b0cee150052dfd4c2dca58e184c92e22e8a1e08e8415eccccf9",
+   "bytes": 5287203
+  },
+  {
+   "oracle": "O4",
+   "role": "T1 reference dump prima (prefill spec, batch-2 builder)",
+   "host": "primo",
+   "path": "/home/phaedrus/.local/share/pax/tessitura-t1-20261204/dumps/prima-prefill.json",
+   "sha256": "c6e1ea6d56810c6e2311888c7cb991b733158486495178405856b080d7ef3578",
+   "bytes": 5334491
+  },
+  {
+   "oracle": "O5",
+   "role": "batch-2 scale-derivation record (vivienne)",
+   "host": "primo",
+   "path": "/home/phaedrus/.local/share/pax/fleet-rigs-batch2-20261201/vivienne/evidence/vivienne_scale_derivation.json",
+   "sha256": "7df1a1db621a4f245c5128b78c596d33196c7e7e75e3c605e2f6743971ebfc12",
+   "bytes": 2502
+  },
+  {
+   "oracle": "O5",
+   "role": "batch-2 expect dump (vivienne)",
+   "host": "primo",
+   "path": "/home/phaedrus/.local/share/pax/fleet-rigs-batch2-20261201/vivienne/evidence/expect.json",
+   "sha256": "9675b86dc50c8d5153a402504996fa0aa86f5b2e641dd30e5ad7828929f47acf",
+   "bytes": 5918
+  },
+  {
+   "oracle": "O6",
+   "role": "cured extended rig of record (wrenna)",
+   "host": "primo",
+   "path": "/home/phaedrus/.local/share/pax/wrenna-hairfront-20261203/rig_extended_cured.json",
+   "sha256": "3e1f5b5d9b1d3c2db717e8c3d8c0d38721197900f77e3f88fdbffa532ef0b955",
+   "bytes": 52919
+  },
+  {
+   "oracle": "O6",
+   "role": "extended-rig builder v2 (cure of record)",
+   "host": "primo",
+   "path": "/home/phaedrus/.local/share/pax/wrenna-dance-20261203/v2/scripts/build_extended_rig.py",
+   "sha256": "6ac5062144c7851e394a6f705895249851c30e73d6359aa20d1c6f91d58afc68",
+   "bytes": 11447
+  },
+  {
+   "oracle": "O7",
+   "role": "springs payload of record (sadie)",
+   "host": "primo",
+   "path": "/home/phaedrus/.local/share/pax/fleet-rigs-batch2-20261201/sadie/out/sadie_softbody_payload.json",
+   "sha256": "f84b556036141e2a6a63b993d7d3074dc1ec2e110882c0dcc0f7d589a930dcc8",
+   "bytes": 2585
+  },
+  {
+   "oracle": "O7",
+   "role": "panel output of record (sadie)",
+   "host": "primo",
+   "path": "/home/phaedrus/.local/share/pax/fleet-rigs-batch2-20261201/sadie/out/sadie_panel.glb",
+   "sha256": "e0992305288b97ffe8934e39fe44b0363b7b3e83f15528746181ea4a5605878c",
+   "bytes": 4419868
+  },
+  {
+   "oracle": "O6",
+   "role": "template-collision cure record",
+   "host": "hatch",
+   "path": "/home/hatch/workspace/rig-template-collision-audit-20261203/CURE-RECORD.md",
+   "sha256": "c249ddfdd37f7d3de4b7dbf70eb676edb3d2c4c0c53a13ab5223d976a5bdb2fb",
+   "bytes": 20622
+  },
+  {
+   "oracle": "O8",
+   "role": "B10 contract record (pin-refusal-before-work)",
+   "host": "hatch",
+   "path": "/home/hatch/workspace/pure-onyx-audit-20261204/lanes/B10-RECORD.md",
+   "sha256": "a8b7c4015d2a7c0378b0c84384f57a0c801dedbc1d495daf551c2cdeddfc5857",
+   "bytes": 6855
+  }
+ ]
+}
