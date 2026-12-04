@@ -9,6 +9,13 @@ use tessitura_core::spec;
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
     match args.get(1).map(String::as_str) {
+        Some("t1-build") => {
+            cmd_t1_build(
+                args.get(2).expect("spec path"),
+                args.get(3).expect("out path"),
+            );
+            ExitCode::SUCCESS
+        }
         Some("--version") | Some("version") => {
             println!("tessitura {}", tessitura_core::crate_version());
             ExitCode::SUCCESS
@@ -152,4 +159,31 @@ fn oracle_verify(args: &[String]) -> ExitCode {
         eprintln!("{failed} oracle entries failed verification");
         ExitCode::FAILURE
     }
+}
+
+fn cmd_t1_build(spec_path: &str, out_path: &str) {
+    let raw = std::fs::read_to_string(spec_path).expect("spec file");
+    let specv: serde_json::Value = serde_json::from_str(&raw).expect("spec json");
+    let scaled = tessitura_core::spec::scale_spec(&specv).expect("spec scales");
+    let torso = tessitura_core::geometry::build_torso(&scaled);
+    let pelvis = tessitura_core::geometry::build_pelvis_legs(&scaled);
+    let head_loft = tessitura_core::geometry::build_head_loft(&scaled);
+    let (arm_l, _, _) = tessitura_core::geometry::build_arm(&scaled, 1.0);
+    let (arm_r, _, _) = tessitura_core::geometry::build_arm(&scaled, -1.0);
+    let dump = |p: &tessitura_core::part::Part| -> serde_json::Value {
+        serde_json::json!({
+            "name": p.name,
+            "verts": p.verts,
+            "faces": p.faces.iter().map(|f| serde_json::json!([f.indices, f.material])).collect::<Vec<_>>(),
+            "zones": p.zones,
+            "weights": p.weights.iter().map(|ws| ws.iter().map(|(b, w)| serde_json::json!([b, w])).collect::<Vec<_>>()).collect::<Vec<_>>(),
+            "uvs": p.uvs,
+        })
+    };
+    let out = serde_json::json!({
+        "torso": dump(&torso), "pelvis": dump(&pelvis), "head_loft": dump(&head_loft),
+        "arm_l": dump(&arm_l), "arm_r": dump(&arm_r),
+    });
+    std::fs::write(out_path, serde_json::to_string(&out).expect("json")).expect("write out");
+    println!("wrote {out_path}");
 }
