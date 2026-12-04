@@ -1,0 +1,13 @@
+[package]
+name = "tessitura"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "CLI for the tessitura parametric character builder."
+
+[dependencies]
+tessitura-core = { path = "../tessitura-core" }
+serde_json = "1"
+
+[lints]
+workspace = true
