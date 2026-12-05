@@ -34,9 +34,11 @@ use std::collections::BTreeMap;
 
 use sha2::{Digest, Sha256};
 
-use crate::bab_geometry::{build_bab_body_and_meta, top3, BabBody, BabMeta, BabTables};
+use crate::bab_geometry::{
+    build_bab_body_and_meta, build_bab_body_and_meta_s, top3, BabBody, BabMeta, BabTables,
+};
 use crate::bab_landmarks::{landmark_deltas, landmarks, max_disp, REF_FRAME};
-use crate::bab_spec::{sig_of, Sig, ARM_Z};
+use crate::bab_spec::{sig_of, Sampling, Sig, ARM_Z};
 
 /// The 51 parameters in the builder of record's SIG
 /// insertion order — the delta order of the builder's npz
@@ -915,7 +917,19 @@ fn apply_to(body: BabBody, meta: &BabMeta, gains: Vec<GainEntry>) -> BabBuild {
 /// pin-verified census; this function never sees the census
 /// file itself.
 pub fn build_with_derived(targets: &BTreeMap<String, CensusTarget>) -> Result<BabBuild, String> {
-    let (body, meta) = build_bab_body_and_meta(&BabTables::of_record());
+    build_with_derived_s(targets, Sampling::CAGE)
+}
+
+/// [`build_with_derived`] at an explicit sampling. Deriving
+/// at a non-cage sampling exists so the A4 gate's control
+/// (a re-derived 22k gains set) is producible and therefore
+/// refusable by its gains hash — it is not a supported
+/// calibration path (assessment §A4.0).
+pub fn build_with_derived_s(
+    targets: &BTreeMap<String, CensusTarget>,
+    sampling: Sampling,
+) -> Result<BabBuild, String> {
+    let (body, meta) = build_bab_body_and_meta_s(&BabTables::of_record(), sampling);
     let gains = derive_gains(&body.part.verts, &meta, targets)?;
     Ok(apply_to(body, &meta, gains))
 }
@@ -944,6 +958,50 @@ pub fn build_with_gains(gains: &BTreeMap<String, f64>) -> Result<BabBuild, Strin
         .collect();
     let (body, meta) = build_bab_body_and_meta(&BabTables::of_record());
     Ok(apply_to(body, &meta, entries))
+}
+
+/// [`build_with_gains`] at an explicit sampling: the A4
+/// route — frozen cage gains applied at the d22k profile.
+pub fn build_with_gains_s(
+    gains: &BTreeMap<String, f64>,
+    sampling: Sampling,
+) -> Result<BabBuild, String> {
+    for name in PARAM_ORDER {
+        if !gains.contains_key(name) {
+            return Err(format!("frozen gain missing for parameter {name}"));
+        }
+    }
+    for name in gains.keys() {
+        if !PARAM_ORDER.contains(&name.as_str()) {
+            return Err(format!("frozen gain names unknown parameter {name}"));
+        }
+    }
+    let entries: Vec<GainEntry> = PARAM_ORDER
+        .iter()
+        .map(|name| GainEntry {
+            name,
+            gain: gains[*name],
+            note: String::new(),
+        })
+        .collect();
+    let (body, meta) = build_bab_body_and_meta_s(&BabTables::of_record(), sampling);
+    Ok(apply_to(body, &meta, entries))
+}
+
+/// The gains hash of record (assessment §A4.0): sha256 over
+/// the 51 (name, gain) pairs in [`PARAM_ORDER`], name bytes
+/// then the gain's f64 little-endian bytes. The A4 gate
+/// admits a 22k build only when its hash equals the frozen
+/// cage derive's hash — a gains set re-derived at 22k
+/// necessarily differs and is refused by this hash.
+pub fn gains_hash(build: &BabBuild) -> String {
+    let mut h = Sha256::new();
+    for entry in &build.gains {
+        h.update(entry.name.as_bytes());
+        h.update(entry.gain.to_le_bytes());
+    }
+    let digest = h.finalize();
+    digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// The full-build measurement dump (`BABPDUMP1`, absorption

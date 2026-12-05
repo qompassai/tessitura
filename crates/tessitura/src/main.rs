@@ -25,15 +25,85 @@ fn main() -> ExitCode {
         Some("validate-bab-head") => validate_bab_head(&args[2..]),
         Some("bab-dump") => bab_dump(&args[2..]),
         Some("bab-build") => bab_build(&args[2..]),
+        Some("bab-spec") => bab_spec(&args[2..]),
         Some("bab-landmarks") => bab_landmarks(&args[2..]),
         Some("bab-seat") => bab_seat(&args[2..]),
         Some("oracle-verify") => oracle_verify(&args[2..]),
         _ => {
             eprintln!(
-                "tessitura {} — usage: tessitura <validate|validate-bab|validate-bab-head|bab-dump|bab-build|bab-landmarks|bab-seat|oracle-verify|version> …\n\
+                "tessitura {} — usage: tessitura <validate|validate-bab|validate-bab-head|bab-dump|bab-build|bab-spec|bab-landmarks|bab-seat|oracle-verify|version> …\n\
                  (build, census, battery, derive-rig, springs land per tranche)",
                 tessitura_core::crate_version()
             );
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// Resolve a `--density <profile>` value to the sampling of
+/// record it pins (assessment §A4.0); an unknown name is
+/// refused by name.
+fn density_sampling(
+    name: &str,
+) -> Result<(tessitura_core::bab_spec::Sampling, &'static str), ExitCode> {
+    match tessitura_core::bab_spec::density_profile(name) {
+        Some(s) => Ok((
+            s,
+            tessitura_core::bab_spec::profile_name(s).expect("a resolved profile has a name"),
+        )),
+        None => {
+            eprintln!("unknown density profile \"{name}\" (profiles of record: cage, d22k)");
+            Err(ExitCode::from(2))
+        }
+    }
+}
+
+/// tessitura bab-spec [--density <profile>] <out.json>
+/// Write the neutral bab-spec/1 document at a density
+/// profile of record (cage by default): the by-hand face of
+/// the pinned density block — the document `validate-bab`
+/// checks, and the A4 gate's tamper control mutates.
+fn bab_spec(args: &[String]) -> ExitCode {
+    let mut density: Option<String> = None;
+    let mut path: Option<&String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--density" => {
+                density = args.get(i + 1).cloned();
+                i += 2;
+            }
+            other => {
+                if path.is_none() {
+                    path = Some(&args[i]);
+                } else {
+                    eprintln!("unexpected argument: {other}");
+                    return ExitCode::from(2);
+                }
+                i += 1;
+            }
+        }
+    }
+    let Some(path) = path else {
+        eprintln!("usage: tessitura bab-spec [--density <profile>] <out.json>");
+        return ExitCode::from(2);
+    };
+    let (sampling, name) = match density.as_deref() {
+        Some(n) => match density_sampling(n) {
+            Ok(v) => v,
+            Err(c) => return c,
+        },
+        None => (tessitura_core::bab_spec::Sampling::CAGE, "cage"),
+    };
+    let doc = tessitura_core::bab_spec::neutral_spec_s(sampling);
+    let text = serde_json::to_string_pretty(&doc).expect("spec serialises");
+    match std::fs::write(path, text) {
+        Ok(()) => {
+            println!("bab-spec (density profile {name}) -> {path}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("cannot write {path}: {e}");
             ExitCode::from(2)
         }
     }
@@ -152,7 +222,7 @@ fn validate_bab(args: &[String]) -> ExitCode {
     }
 }
 
-/// tessitura bab-dump [--perturb] <out.bin>
+/// tessitura bab-dump [--perturb] [--density <profile>] <out.bin>
 /// Build the neutral BaB body (the bab-spec/1 dialect's geometry,
 /// phase A1) and write the measurement dump of the absorption
 /// record §A1.0. `--perturb` builds from the planted-perturbation
@@ -160,30 +230,47 @@ fn validate_bab(args: &[String]) -> ExitCode {
 /// dump must FAIL the diff against the builder of record.
 fn bab_dump(args: &[String]) -> ExitCode {
     let mut perturb = false;
+    let mut density: Option<String> = None;
     let mut path: Option<&String> = None;
-    for arg in args {
-        match arg.as_str() {
-            "--perturb" => perturb = true,
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--perturb" => {
+                perturb = true;
+                i += 1;
+            }
+            "--density" => {
+                density = args.get(i + 1).cloned();
+                i += 2;
+            }
             other => {
                 if path.is_none() {
-                    path = Some(arg);
+                    path = Some(&args[i]);
                 } else {
                     eprintln!("unexpected argument: {other}");
                     return ExitCode::from(2);
                 }
+                i += 1;
             }
         }
     }
     let Some(path) = path else {
-        eprintln!("usage: tessitura bab-dump [--perturb] <out.bin>");
+        eprintln!("usage: tessitura bab-dump [--perturb] [--density <profile>] <out.bin>");
         return ExitCode::from(2);
+    };
+    let (sampling, _name) = match density.as_deref() {
+        Some(n) => match density_sampling(n) {
+            Ok(v) => v,
+            Err(c) => return c,
+        },
+        None => (tessitura_core::bab_spec::Sampling::CAGE, "cage"),
     };
     let tables = if perturb {
         tessitura_core::bab_geometry::BabTables::planted_perturbation()
     } else {
         tessitura_core::bab_geometry::BabTables::of_record()
     };
-    let body = tessitura_core::bab_geometry::build_bab_body(&tables);
+    let body = tessitura_core::bab_geometry::build_bab_body_s(&tables, sampling);
     let bytes = tessitura_core::bab_geometry::dump_bytes(&body);
     match std::fs::write(path, &bytes) {
         Ok(()) => {
@@ -203,8 +290,8 @@ fn bab_dump(args: &[String]) -> ExitCode {
     }
 }
 
-/// tessitura bab-build --census <census.json> [--gains-out <gains.json>] <out.bin>
-/// tessitura bab-build --gains <gains.json> <out.bin>
+/// tessitura bab-build --census <census.json> [--gains-out <gains.json>] [--density <profile>] <out.bin>
+/// tessitura bab-build --gains <gains.json> [--density <profile>] <out.bin>
 /// The full BaB build (absorption phase A2): geometry, weight
 /// fields, the 51 parameter rules, and calibration. The
 /// derive/apply split is the verb's own shape: `--census`
@@ -218,6 +305,7 @@ fn bab_build(args: &[String]) -> ExitCode {
     let mut census_path: Option<&String> = None;
     let mut gains_path: Option<&String> = None;
     let mut gains_out: Option<&String> = None;
+    let mut density: Option<String> = None;
     let mut out_path: Option<&String> = None;
     let mut i = 0;
     while i < args.len() {
@@ -234,6 +322,10 @@ fn bab_build(args: &[String]) -> ExitCode {
                 gains_out = args.get(i + 1);
                 i += 2;
             }
+            "--density" => {
+                density = args.get(i + 1).cloned();
+                i += 2;
+            }
             other => {
                 if out_path.is_none() {
                     out_path = Some(&args[i]);
@@ -247,9 +339,21 @@ fn bab_build(args: &[String]) -> ExitCode {
     }
     let Some(out_path) = out_path else {
         eprintln!(
-            "usage: tessitura bab-build (--census <census.json> | --gains <gains.json>) [--gains-out <gains.json>] <out.bin>"
+            "usage: tessitura bab-build (--census <census.json> | --gains <gains.json>) [--gains-out <gains.json>] [--density <profile>] <out.bin>"
         );
         return ExitCode::from(2);
+    };
+    let (sampling, profile) = match density.as_deref() {
+        Some(n) => match density_sampling(n) {
+            Ok(v) => v,
+            Err(c) => return c,
+        },
+        None => (tessitura_core::bab_spec::Sampling::CAGE, "cage"),
+    };
+    let gains_source = if census_path.is_some() {
+        "derive"
+    } else {
+        "apply"
     };
     let build = match (census_path, gains_path) {
         (Some(path), None) => {
@@ -267,7 +371,7 @@ fn bab_build(args: &[String]) -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             };
-            bab_params::build_with_derived(&targets)
+            bab_params::build_with_derived_s(&targets, sampling)
         }
         (None, Some(path)) => {
             let text = match std::fs::read_to_string(path) {
@@ -303,7 +407,7 @@ fn bab_build(args: &[String]) -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             };
-            bab_params::build_with_gains(&gains)
+            bab_params::build_with_gains_s(&gains, sampling)
         }
         _ => {
             eprintln!("bab-build needs exactly one of --census or --gains");
@@ -363,6 +467,12 @@ fn bab_build(args: &[String]) -> ExitCode {
                 build.body.part.faces.len(),
                 build.gains.len()
             );
+            println!(
+                "RUST_BUILDER_SAMPLING profile={profile} main_ring={} arm_ring={} densify_levels={}",
+                sampling.main_ring, sampling.arm_ring, sampling.densify_levels
+            );
+            println!("RUST_BUILDER_GAINS_SOURCE {gains_source}");
+            println!("RUST_BUILDER_GAINS_HASH {}", bab_params::gains_hash(&build));
             ExitCode::SUCCESS
         }
         Err(e) => {
@@ -628,7 +738,7 @@ fn validate_bab_head(args: &[String]) -> ExitCode {
 
 /// tessitura bab-seat --factory <heir-spec.json> [--plant
 /// z-offset|radii|no-blend] [--bones-out <bones.json>]
-/// <head-spec.json> <out.json>
+/// [--density <profile>] <head-spec.json> <out.json>
 ///
 /// The head-seat gate run (absorption A3): validate the
 /// head spec, assemble the seated build, measure the seat
@@ -641,6 +751,7 @@ fn bab_seat(args: &[String]) -> ExitCode {
     use tessitura_core::bab_seat::SeatPlant;
     let mut factory_path: Option<String> = None;
     let mut bones_out: Option<String> = None;
+    let mut density: Option<String> = None;
     let mut plant = SeatPlant::None;
     let mut positional: Vec<&String> = Vec::new();
     let mut i = 0;
@@ -652,6 +763,10 @@ fn bab_seat(args: &[String]) -> ExitCode {
             }
             "--bones-out" => {
                 bones_out = args.get(i + 1).cloned();
+                i += 2;
+            }
+            "--density" => {
+                density = args.get(i + 1).cloned();
                 i += 2;
             }
             "--plant" => {
@@ -678,7 +793,7 @@ fn bab_seat(args: &[String]) -> ExitCode {
         positional.get(1).copied(),
     ) else {
         eprintln!(
-            "usage: tessitura bab-seat --factory <heir-spec.json> [--plant z-offset|radii|no-blend] [--bones-out <bones.json>] <head-spec.json> <out.json>"
+            "usage: tessitura bab-seat --factory <heir-spec.json> [--plant z-offset|radii|no-blend] [--bones-out <bones.json>] [--density <profile>] <head-spec.json> <out.json>"
         );
         return ExitCode::from(2);
     };
@@ -727,7 +842,15 @@ fn bab_seat(args: &[String]) -> ExitCode {
         }
         println!("merged bones artefact -> {path}");
     }
-    let report = tessitura_core::bab_seat::seat_report(&head_spec, plant, &factory_scaled);
+    let (sampling, _profile) = match density.as_deref() {
+        Some(n) => match density_sampling(n) {
+            Ok(v) => v,
+            Err(c) => return c,
+        },
+        None => (tessitura_core::bab_spec::Sampling::CAGE, "cage"),
+    };
+    let report =
+        tessitura_core::bab_seat::seat_report_s(&head_spec, plant, &factory_scaled, sampling);
     let text = serde_json::to_string_pretty(&report).expect("report serialises");
     if let Err(e) = std::fs::write(out_path, text) {
         eprintln!("cannot write {out_path}: {e}");

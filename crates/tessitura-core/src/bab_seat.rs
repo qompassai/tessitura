@@ -16,9 +16,10 @@
 //! across [BLEND_Z_LO, blend_z_hi], pair-mass preserving,
 //! both natives untouched outside the band.
 
-use crate::bab_geometry::{build_bab_body_open, BabTables};
+use crate::bab_geometry::{build_bab_body_open_s, BabTables};
 use crate::bab_head::{blend_z_hi, HeadSpec, BLEND_Z_LO, SEAT_OFF, SEAT_RX, SEAT_RY, SEAT_Z};
 use crate::bab_merged::{factory_name, merged_bone_table, merged_bones_sha256, MergedBone};
+use crate::bab_spec::{expected_counts, Sampling};
 use crate::geometry::{bridge, build_head, build_head_loft, compute_morphs};
 use crate::part::Part;
 use serde_json::{json, Value};
@@ -102,7 +103,14 @@ fn rotate_to_min_angle(part: &Part, ring: &[u32], centre: [f64; 3]) -> Vec<u32> 
 
 /// Assemble the seated build for one head identity.
 pub fn assemble_seated(spec: &HeadSpec, plant: SeatPlant) -> SeatAssembly {
-    let open = build_bab_body_open(&BabTables::of_record());
+    assemble_seated_s(spec, plant, Sampling::CAGE)
+}
+
+/// [`assemble_seated`] at an explicit sampling (assessment
+/// A4): the open body is built at the sampling, so the seat
+/// closes over the profile's main ring.
+pub fn assemble_seated_s(spec: &HeadSpec, plant: SeatPlant, sampling: Sampling) -> SeatAssembly {
+    let open = build_bab_body_open_s(&BabTables::of_record(), sampling);
     let mut body = open.body.part;
     // Weight name remap: BaB names to the factory frame.
     // Every BaB name has an image (the map is total).
@@ -802,13 +810,41 @@ fn gate(name: &str, pass: bool, measured: Value, band: &str) -> Value {
     json!({ "gate": name, "pass": pass, "measured": measured, "band": band })
 }
 
+/// Thousands-separated rendering for band text (the A3
+/// bands carry "3,773"-style counts).
+fn commas(n: usize) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
 /// The full seat report for one head identity: assembly,
 /// S1–S4 gates against the factory reference class, and
 /// the S5 census. `factory` is the heir spec's scaled
 /// form (the reference class for the normal-discontinuity
 /// band and the field band).
 pub fn seat_report(spec: &HeadSpec, plant: SeatPlant, factory_scaled: &Value) -> Value {
-    let assembly = assemble_seated(spec, plant);
+    seat_report_s(spec, plant, factory_scaled, Sampling::CAGE)
+}
+
+/// [`seat_report`] at an explicit sampling: the same 13
+/// gates, with the three count expectations (ring A, bridge
+/// triangles, open-body verts) following the profile
+/// (assessment §A4.0). Every other band is the A3 band,
+/// unchanged.
+pub fn seat_report_s(
+    spec: &HeadSpec,
+    plant: SeatPlant,
+    factory_scaled: &Value,
+    sampling: Sampling,
+) -> Value {
+    let assembly = assemble_seated_s(spec, plant, sampling);
     let case = seat_case(&assembly, spec);
     let m = measure_seat(&case);
     let fcase = factory_seat_case(factory_scaled);
@@ -827,11 +863,17 @@ pub fn seat_report(spec: &HeadSpec, plant: SeatPlant, factory_scaled: &Value) ->
 
     let col = measure_column(&assembly);
 
+    // The profile's count expectations (cage: 48 / 72 /
+    // 3,773 — the A3 values).
+    let ring_a_expected = sampling.main_ring as usize;
+    let bridge_expected = ring_a_expected + 24;
+    let open_expected = (expected_counts(sampling).0 - 1) as usize;
+
     let mut gates: Vec<Value> = Vec::new();
     // S1 — ring sanity.
     gates.push(gate(
         "S1 ring counts and monotonicity",
-        m.ring_a_count == 48
+        m.ring_a_count == ring_a_expected
             && m.ring_b_count == 24
             && m.angles_a_monotonic
             && m.angles_b_monotonic,
@@ -840,7 +882,9 @@ pub fn seat_report(spec: &HeadSpec, plant: SeatPlant, factory_scaled: &Value) ->
             "angles_a_monotonic": m.angles_a_monotonic,
             "angles_b_monotonic": m.angles_b_monotonic
         }),
-        "ring A = 48, ring B = 24, both polar-angle sequences strictly increasing",
+        &format!(
+            "ring A = {ring_a_expected}, ring B = 24, both polar-angle sequences strictly increasing"
+        ),
     ));
     gates.push(gate(
         "S1 seat plane separation",
@@ -851,13 +895,15 @@ pub fn seat_report(spec: &HeadSpec, plant: SeatPlant, factory_scaled: &Value) ->
     // S2 — tiling.
     gates.push(gate(
         "S2 bridge tiling",
-        m.bridge_faces == 72 && m.areas_one_sign && m.min_abs_signed_area > 0.0,
+        m.bridge_faces == bridge_expected && m.areas_one_sign && m.min_abs_signed_area > 0.0,
         json!({
             "bridge_faces": m.bridge_faces,
             "areas_one_sign": m.areas_one_sign,
             "min_abs_signed_area": m.min_abs_signed_area
         }),
-        "exactly 48 + 24 = 72 triangles, every signed area nonzero and of one sign",
+        &format!(
+            "exactly {ring_a_expected} + 24 = {bridge_expected} triangles, every signed area nonzero and of one sign"
+        ),
     ));
     gates.push(gate(
         "S2 bridge edge length",
@@ -884,7 +930,7 @@ pub fn seat_report(spec: &HeadSpec, plant: SeatPlant, factory_scaled: &Value) ->
     ));
     gates.push(gate(
         "S2 centre sensitivity",
-        sens_ok && sens_ok2 && sens_made == 72 && sens_made2 == 72,
+        sens_ok && sens_ok2 && sens_made == bridge_expected && sens_made2 == bridge_expected,
         json!({ "plus_1mm": sens_ok, "minus_1mm": sens_ok2 }),
         "tiling verdict unchanged under centre y +/- 1 mm",
     ));
@@ -1004,14 +1050,18 @@ pub fn seat_report(spec: &HeadSpec, plant: SeatPlant, factory_scaled: &Value) ->
     ));
     gates.push(gate(
         "S5 census shape",
-        assembly.head_offset == 3773 && morph_report.len() == 36,
+        assembly.head_offset == open_expected && morph_report.len() == 36,
         json!({
             "body_verts_open": assembly.head_offset,
             "morph_channels": morph_report.len(),
             "verts": assembly.part.verts.len(),
             "faces": assembly.part.faces.len()
         }),
-        "open body = 3,773 verts (3,774 - the cap centre); 36 Fac_ channels carried",
+        &format!(
+            "open body = {} verts ({} - the cap centre); 36 Fac_ channels carried",
+            commas(open_expected),
+            commas(open_expected + 1)
+        ),
     ));
 
     json!({
