@@ -23,6 +23,7 @@ pub const PINNED_CLASS_LABEL: &str = "Class W derived; Classes M and C pinned";
 pub fn crate_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
+pub mod fieldcheck;
 pub mod geometry;
 pub mod morph_tables;
 

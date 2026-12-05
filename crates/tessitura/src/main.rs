@@ -4,6 +4,7 @@
 
 use std::process::ExitCode;
 use tessitura_core::oracle::{EntryStatus, OracleManifest};
+use tessitura_core::fieldcheck::Law;
 use tessitura_core::spec;
 
 fn main() -> ExitCode {
@@ -29,9 +30,12 @@ fn main() -> ExitCode {
         Some("bab-landmarks") => bab_landmarks(&args[2..]),
         Some("bab-seat") => bab_seat(&args[2..]),
         Some("oracle-verify") => oracle_verify(&args[2..]),
+        Some("fieldcheck-split") => fieldcheck_split(&args[2..]),
+        Some("fieldcheck-report") => fieldcheck_report(&args[2..]),
+        Some("fieldcheck-controls") => fieldcheck_controls(&args[2..]),
         _ => {
             eprintln!(
-                "tessitura {} — usage: tessitura <validate|validate-bab|validate-bab-head|bab-dump|bab-build|bab-spec|bab-landmarks|bab-seat|oracle-verify|version> …\n\
+                "tessitura {} — usage: tessitura <validate|validate-bab|validate-bab-head|bab-dump|bab-build|bab-spec|bab-landmarks|bab-seat|oracle-verify|fieldcheck-split|fieldcheck-report|fieldcheck-controls|version> …\n\
                  (build, census, battery, derive-rig, springs land per tranche)",
                 tessitura_core::crate_version()
             );
@@ -873,5 +877,105 @@ fn bab_seat(args: &[String]) -> ExitCode {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
+    }
+}
+
+/// tessitura fieldcheck-split <out.json>
+/// Write the pre-registered Class M holdout partition
+/// (R2A-PREREG (a)) as inspectable JSON.
+fn fieldcheck_split(args: &[String]) -> ExitCode {
+    let Some(path) = args.first() else {
+        eprintln!("usage: tessitura fieldcheck-split <out.json>");
+        return ExitCode::from(2);
+    };
+    let entries = tessitura_core::fieldcheck::adopted_entries();
+    let split = tessitura_core::fieldcheck::full_split(&entries);
+    let doc = serde_json::json!({
+        "format": "tessitura-fieldcheck-split/1",
+        "split": split,
+    });
+    let text = serde_json::to_string_pretty(&doc).expect("split serialises");
+    match std::fs::write(path, text) {
+        Ok(()) => {
+            println!("fieldcheck-split -> {path}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("cannot write {path}: {e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// tessitura fieldcheck-report <manifest.json> <out.json>
+/// Per-channel report (Layer-1 native / Check A / Check B /
+/// Check C) for the baseline interpolant, with the foreign
+/// position sets read from the manifest's O4 dumps.
+fn fieldcheck_report(args: &[String]) -> ExitCode {
+    let (Some(manifest), Some(path)) = (args.first(), args.get(1)) else {
+        eprintln!("usage: tessitura fieldcheck-report <manifest.json> <out.json>");
+        return ExitCode::from(2);
+    };
+    let dumps = match tessitura_core::fieldcheck::load_foreign_dumps(manifest) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("fieldcheck-report: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let entries = tessitura_core::fieldcheck::adopted_entries();
+    let baseline =
+        tessitura_core::fieldcheck::BaselineLaw::from_entries(&entries, "baseline interpolant");
+    let reports = tessitura_core::fieldcheck::channel_reports(&baseline, &dumps, &entries);
+    let doc = serde_json::json!({
+        "format": "tessitura-fieldcheck-report/1",
+        "law": baseline.describe(),
+        "channels": reports,
+    });
+    let text = serde_json::to_string_pretty(&doc).expect("report serialises");
+    match std::fs::write(path, text) {
+        Ok(()) => {
+            println!("fieldcheck-report -> {path}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("cannot write {path}: {e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// tessitura fieldcheck-controls <manifest.json> <out.json>
+/// Run the four pre-registered R2a controls (decoy,
+/// label-swap, coefficient-perturbation, continuous
+/// artefact) and write their outcomes as JSON.
+fn fieldcheck_controls(args: &[String]) -> ExitCode {
+    let (Some(manifest), Some(path)) = (args.first(), args.get(1)) else {
+        eprintln!("usage: tessitura fieldcheck-controls <manifest.json> <out.json>");
+        return ExitCode::from(2);
+    };
+    let dumps = match tessitura_core::fieldcheck::load_foreign_dumps(manifest) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("fieldcheck-controls: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let entries = tessitura_core::fieldcheck::adopted_entries();
+    let controls = tessitura_core::fieldcheck::run_controls(&dumps, &entries);
+    let doc = serde_json::json!({
+        "format": "tessitura-fieldcheck-controls/1",
+        "controls": controls,
+    });
+    let text = serde_json::to_string_pretty(&doc).expect("controls serialise");
+    match std::fs::write(path, text) {
+        Ok(()) => {
+            println!("fieldcheck-controls -> {path}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("cannot write {path}: {e}");
+            ExitCode::from(2)
+        }
     }
 }

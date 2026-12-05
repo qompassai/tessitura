@@ -876,7 +876,7 @@ fn gauss(z: f64, centre: f64, sigma: f64) -> f64 {
     (-0.5 * u * u).exp()
 }
 
-fn carve_k(x: f64, y: f64) -> f64 {
+pub fn carve_k(x: f64, y: f64) -> f64 {
     if y >= 0.0 {
         return 0.0;
     }
@@ -893,7 +893,7 @@ fn carve_k(x: f64, y: f64) -> f64 {
 /// The loft displacement (pure +Y, metres) at the template-frame
 /// point (x, y_rel, z), where y_rel is measured from the section
 /// centre. mouth_z / eye_z are the template-frame landmarks.
-fn head_field(x: f64, y_rel: f64, z: f64, mouth_z: f64, eye_z: f64) -> f64 {
+pub fn head_field(x: f64, y_rel: f64, z: f64, mouth_z: f64, eye_z: f64) -> f64 {
     let dphi = x.atan2(-y_rel);
     let polar = |sigma: f64| {
         let u = dphi / sigma;
