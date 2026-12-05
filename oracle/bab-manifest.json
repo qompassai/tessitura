@@ -1,0 +1,21 @@
+{
+ "format": "tessitura-oracle-manifest/1",
+ "entries": [
+  {
+   "oracle": "B1",
+   "role": "BaB census of record (calibration oracle of the bab-spec/1 dialect)",
+   "host": "primo",
+   "path": "/home/phaedrus/.local/share/pax/buildabod-cleanroom-20261204/census/census_ref.json",
+   "sha256": "102fdbabaac8ccb682e69a97737103ddfc96ceb7a6a1d03b24e2fbd3983893df",
+   "bytes": 473668
+  },
+  {
+   "oracle": "B2",
+   "role": "Python builder of record (A1 port equivalence target; retires only on the A5 adoption ruling)",
+   "host": "primo",
+   "path": "/home/phaedrus/.local/share/pax/buildabod-cleanroom-20261204/builder/builder.py",
+   "sha256": "59507c57b3e4b75ae9aa98d131ade572efabc853dd38ce385974c58f1e1eb2a0",
+   "bytes": 30291
+  }
+ ]
+}
