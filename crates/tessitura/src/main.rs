@@ -22,13 +22,15 @@ fn main() -> ExitCode {
         }
         Some("validate") => validate(&args[2..]),
         Some("validate-bab") => validate_bab(&args[2..]),
+        Some("validate-bab-head") => validate_bab_head(&args[2..]),
         Some("bab-dump") => bab_dump(&args[2..]),
         Some("bab-build") => bab_build(&args[2..]),
         Some("bab-landmarks") => bab_landmarks(&args[2..]),
+        Some("bab-seat") => bab_seat(&args[2..]),
         Some("oracle-verify") => oracle_verify(&args[2..]),
         _ => {
             eprintln!(
-                "tessitura {} — usage: tessitura <validate|validate-bab|bab-dump|bab-build|bab-landmarks|oracle-verify|version> …\n\
+                "tessitura {} — usage: tessitura <validate|validate-bab|validate-bab-head|bab-dump|bab-build|bab-landmarks|bab-seat|oracle-verify|version> …\n\
                  (build, census, battery, derive-rig, springs land per tranche)",
                 tessitura_core::crate_version()
             );
@@ -579,4 +581,173 @@ fn cmd_t1_build(spec_path: &str, out_path: &str) {
     });
     std::fs::write(out_path, serde_json::to_string(&out).expect("json")).expect("write out");
     println!("wrote {out_path}");
+}
+
+/// tessitura validate-bab-head <head-spec.json>
+/// Validate a `bab-head-spec/1` document (absorption A3):
+/// fail-closed, every defect named.
+fn validate_bab_head(args: &[String]) -> ExitCode {
+    let Some(path) = args.first() else {
+        eprintln!("usage: tessitura validate-bab-head <head-spec.json>");
+        return ExitCode::from(2);
+    };
+    if args.len() > 1 {
+        eprintln!("unexpected argument: {}", args[1]);
+        return ExitCode::from(2);
+    }
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("cannot read {path}: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let value: serde_json::Value = match serde_json::from_slice(&bytes) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("REFUSED: head spec is not valid JSON: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match tessitura_core::bab_head::parse_head_spec(&value) {
+        Ok(spec) => {
+            println!(
+                "bab-head-spec OK: eye_spacing {} eye_z {} mouth_z {} brow_z {}",
+                spec.eye_spacing, spec.eye_z, spec.mouth_z, spec.brow_z
+            );
+            ExitCode::SUCCESS
+        }
+        Err(errors) => {
+            for e in &errors {
+                eprintln!("REFUSED: {e}");
+            }
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// tessitura bab-seat --factory <heir-spec.json> [--plant
+/// z-offset|radii|no-blend] [--bones-out <bones.json>]
+/// <head-spec.json> <out.json>
+///
+/// The head-seat gate run (absorption A3): validate the
+/// head spec, assemble the seated build, measure the seat
+/// against the factory reference class (the heir spec
+/// through the factory's own path), and write the report
+/// (gates + census). Exit 0 iff every gate passes. The
+/// --plant modes are the verifier-clause controls: each
+/// must FAIL, naming its defect.
+fn bab_seat(args: &[String]) -> ExitCode {
+    use tessitura_core::bab_seat::SeatPlant;
+    let mut factory_path: Option<String> = None;
+    let mut bones_out: Option<String> = None;
+    let mut plant = SeatPlant::None;
+    let mut positional: Vec<&String> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--factory" => {
+                factory_path = args.get(i + 1).cloned();
+                i += 2;
+            }
+            "--bones-out" => {
+                bones_out = args.get(i + 1).cloned();
+                i += 2;
+            }
+            "--plant" => {
+                plant = match args.get(i + 1).map(String::as_str) {
+                    Some("z-offset") => SeatPlant::ZOffset(0.005),
+                    Some("radii") => SeatPlant::RadiiScale(1.10),
+                    Some("no-blend") => SeatPlant::NoBlend,
+                    other => {
+                        eprintln!("unknown --plant mode: {other:?}");
+                        return ExitCode::from(2);
+                    }
+                };
+                i += 2;
+            }
+            _ => {
+                positional.push(&args[i]);
+                i += 1;
+            }
+        }
+    }
+    let (Some(factory_path), Some(head_path), Some(out_path)) = (
+        factory_path,
+        positional.first().copied(),
+        positional.get(1).copied(),
+    ) else {
+        eprintln!(
+            "usage: tessitura bab-seat --factory <heir-spec.json> [--plant z-offset|radii|no-blend] [--bones-out <bones.json>] <head-spec.json> <out.json>"
+        );
+        return ExitCode::from(2);
+    };
+    let read_json = |p: &str| -> Result<serde_json::Value, ExitCode> {
+        let bytes = std::fs::read(p).map_err(|e| {
+            eprintln!("cannot read {p}: {e}");
+            ExitCode::from(2)
+        })?;
+        serde_json::from_slice(&bytes).map_err(|e| {
+            eprintln!("REFUSED: {p} is not valid JSON: {e}");
+            ExitCode::FAILURE
+        })
+    };
+    let head_doc = match read_json(head_path) {
+        Ok(v) => v,
+        Err(c) => return c,
+    };
+    let head_spec = match tessitura_core::bab_head::parse_head_spec(&head_doc) {
+        Ok(s) => s,
+        Err(errors) => {
+            for e in &errors {
+                eprintln!("REFUSED: {e}");
+            }
+            return ExitCode::FAILURE;
+        }
+    };
+    let factory_raw = match read_json(&factory_path) {
+        Ok(v) => v,
+        Err(c) => return c,
+    };
+    let factory_scaled = match spec::scale_spec(&factory_raw) {
+        Ok(v) => v,
+        Err(errors) => {
+            for e in &errors {
+                eprintln!("REFUSED (factory spec): {e}");
+            }
+            return ExitCode::FAILURE;
+        }
+    };
+    if let Some(path) = &bones_out {
+        let doc = tessitura_core::bab_merged::merged_bones_document(&head_spec);
+        let text = serde_json::to_string_pretty(&doc).expect("artefact serialises");
+        if let Err(e) = std::fs::write(path, text) {
+            eprintln!("cannot write {path}: {e}");
+            return ExitCode::from(2);
+        }
+        println!("merged bones artefact -> {path}");
+    }
+    let report = tessitura_core::bab_seat::seat_report(&head_spec, plant, &factory_scaled);
+    let text = serde_json::to_string_pretty(&report).expect("report serialises");
+    if let Err(e) = std::fs::write(out_path, text) {
+        eprintln!("cannot write {out_path}: {e}");
+        return ExitCode::from(2);
+    }
+    let mut all_pass = true;
+    for g in report["gates"].as_array().expect("gates") {
+        let pass = g["pass"].as_bool().unwrap_or(false);
+        all_pass &= pass;
+        println!(
+            "{} {} — {}",
+            if pass { "PASS" } else { "FAIL" },
+            g["gate"].as_str().unwrap_or("?"),
+            g["measured"]
+        );
+    }
+    println!("seat report -> {out_path}");
+    if all_pass {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
 }
