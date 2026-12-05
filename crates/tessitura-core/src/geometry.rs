@@ -895,6 +895,7 @@ fn head_field(x: f64, y_rel: f64, z: f64, mouth_z: f64, eye_z: f64) -> f64 {
 //    derivation (sadie-b2 is the only freckled spec of record).
 // ---------------------------------------------------------------------------
 
+#[allow(clippy::excessive_precision)]
 const LASH_U_TABLE: [[f64; 3]; 22] = [
     [
         0.016577220184286846,
@@ -1008,6 +1009,7 @@ const LASH_U_TABLE: [[f64; 3]; 22] = [
     ],
 ];
 
+#[allow(clippy::excessive_precision)]
 const LASH_D_TABLE: [[f64; 3]; 22] = [
     [
         -0.015555190634481686,
@@ -1121,6 +1123,7 @@ const LASH_D_TABLE: [[f64; 3]; 22] = [
     ],
 ];
 
+#[allow(clippy::excessive_precision)]
 const BROW_TABLE: [[f64; 3]; 18] = [
     [
         -0.021159793875881079,
@@ -1217,6 +1220,7 @@ const BROW_TABLE: [[f64; 3]; 18] = [
 /// Heart-highlight anchor ring rel the heart centre (scaled space),
 /// in heart-vert order; the base fan collapses to the centre and the
 /// morphs expand it to this ring.
+#[allow(clippy::excessive_precision)]
 const HEART_ANCHORS: [[f64; 2]; 14] = [
     [0.0, 0.00105],
     [0.000274, 0.001758],
@@ -1236,6 +1240,7 @@ const HEART_ANCHORS: [[f64; 2]; 14] = [
 
 /// Freckle centres (scaled space; x, y, and z as eye_z - dz) measured
 /// from sadie-b2, the only freckled spec of record.
+#[allow(clippy::excessive_precision)]
 const FRECKLES: [[f64; 3]; 14] = [
     [-0.034, -0.051767, 0.030],
     [-0.027, -0.054835, 0.033],
@@ -1533,133 +1538,6 @@ pub fn build_head(spec: &Value) -> (Part, std::collections::BTreeMap<String, [f6
     (part, anchors, neck)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn mini_spec() -> Value {
-        let torso: Vec<Value> = (0..12)
-            .map(|i| json!([1.45 - 0.05 * i as f64, 0.12, 0.09, 0.0]))
-            .collect();
-        let pelvis: Vec<Value> = (0..7)
-            .map(|i| json!([0.97 - 0.03 * i as f64, 0.16, 0.09, 0.0]))
-            .collect();
-        let leg_secs: Vec<Value> = (0..13)
-            .map(|i| json!([0.9 - 0.07 * i as f64, 0.08, 0.085, 0.0]))
-            .collect();
-        let head: Vec<Value> = (0..18)
-            .map(|i| {
-                json!([
-                    1.452 + 0.013 * i as f64,
-                    0.05,
-                    0.06,
-                    0.0,
-                    if i == 0 { 24 } else { 32 }
-                ])
-            })
-            .collect();
-        json!({
-            "z_scale": 1.0,
-            "torso_sections": torso,
-            "bust": {"amp": 0.03, "sigma": 0.05, "z": 1.225},
-            "pelvis_sections": pelvis,
-            "leg_mat": "Trouser",
-            "leg": {
-                "hip_x": 0.085,
-                "ring_segments": 16,
-                "toe_cap": [0.02, -0.1],
-                "sections": leg_secs
-            },
-            "arm": {
-                "shoulder": [0.17, 0.0, 1.398],
-                "elbow": [0.24, 0.005, 1.128],
-                "wrist": [0.27, 0.008, 0.878],
-                "radii": [0.052, 0.049, 0.043, 0.036, 0.039, 0.035, 0.029, 0.026],
-                "ring_segments": 12
-            },
-            "head_sections": head
-        })
-    }
-
-    #[test]
-    fn smoothstep_endpoints_and_midpoint() {
-        assert_eq!(smoothstep(-0.5), 0.0);
-        assert_eq!(smoothstep(0.5), 0.5);
-        assert_eq!(smoothstep(1.5), 1.0);
-    }
-
-    #[test]
-    fn torso_weights_match_dump_samples() {
-        // heir ring 0 (z = 1.452): Neck 0.995328 / Head 0.004672
-        let w = torso_weights(1.452, 1.0);
-        let neck = w.iter().find(|(b, _)| b.ends_with("Neck")).unwrap().1;
-        let head = w.iter().find(|(b, _)| b.ends_with("Head")).unwrap().1;
-        assert!((neck - 0.995328).abs() < 1e-5, "neck {neck}");
-        assert!((head - 0.004672).abs() < 1e-5, "head {head}");
-        // heir ring 10 (z = 0.99): Hips 0.216 / Spine 0.784
-        let w = torso_weights(0.99, 1.0);
-        let hips = w.iter().find(|(b, _)| b.ends_with("Hips")).unwrap().1;
-        let spine = w.iter().find(|(b, _)| b == "mixamorig:Spine").unwrap().1;
-        assert!((hips - 0.216).abs() < 1e-5, "hips {hips}");
-        assert!((spine - 0.784).abs() < 1e-5, "spine {spine}");
-    }
-
-    #[test]
-    fn torso_shape_and_uv_hash() {
-        let part = build_torso(&mini_spec());
-        assert_eq!(part.verts.len(), 289);
-        assert_eq!(part.faces.len(), 552);
-        // The torso UV layout is spec-independent; its hash is the
-        // measured constant of record from the oracle dumps.
-        assert_eq!(
-            part.uv_hash(),
-            "2d182d9de972f4a54d148c6a004a400d4c42bc08cbe9bced41bfea9a6a57e298"
-        );
-    }
-
-    #[test]
-    #[allow(clippy::excessive_precision)]
-    fn head_field_matches_probe_anchors() {
-        // Anchor values from the stage-1 probe corpus (cylinder grid
-        // at the template landmarks): the chin peak, the nose peak
-        // profile point, the carve peak, the lip peak.
-        let cases = [
-            ((0.0, -0.0595, 1.480), -0.0042000004045131484),
-            ((0.0, -0.0595, 1.556), -0.012802515770470617),
-            ((0.0298, -0.0478, 1.578), 0.0031634570251534368),
-            ((0.0, -0.0595, 1.514), -0.0038016127620661201),
-            ((-0.02, -0.03, 1.568), 0.0016366794052373283),
-        ];
-        for ((x, y, z), want) in cases {
-            let got = head_field(x, y, z, 1.514, 1.578);
-            assert!(
-                (got - want).abs() < 1e-9,
-                "field({x}, {y}, {z}) = {got}, want {want}"
-            );
-        }
-        // The back half is exactly zero.
-        assert!(head_field(0.03, 0.04, 1.578, 1.514, 1.578).abs() < 1e-30);
-        assert_eq!(carve_k(0.03, 0.0), 0.0);
-        assert_eq!(carve_k(0.03, 0.04), 0.0);
-    }
-
-    #[test]
-    fn pelvis_and_arm_and_head_counts() {
-        let spec = mini_spec();
-        let pelvis = build_pelvis_legs(&spec);
-        assert_eq!(pelvis.verts.len(), 587);
-        assert_eq!(pelvis.faces.len(), 1112);
-        let (arm, ring, _) = build_arm(&spec, 1.0);
-        assert_eq!(arm.verts.len(), 97);
-        assert_eq!(arm.faces.len(), 96);
-        assert_eq!(ring.len(), 12);
-        let head = build_head_loft(&spec);
-        assert_eq!(head.verts.len(), 569);
-        assert_eq!(head.faces.len(), 1112);
-    }
-}
-
 /// Rotate a direction's (y, z) pair by `deg` degrees — the finger-curl
 /// law. Measured on all five fingers of the heir dump: a segment
 /// direction's x is bit-stable across the chain while its (y, z) pair
@@ -1769,13 +1647,13 @@ pub fn build_hand(
             );
         }
     }
-    for r in 0..3 {
-        for k in 0..n {
+    for (r, flips) in PALM_FLIP.iter().enumerate() {
+        for (k, &flip) in flips.iter().enumerate() {
             let a = (r * n + k) as u32;
             let a1 = (r * n + (k + 1) % n) as u32;
             let b = ((r + 1) * n + k) as u32;
             let b1 = ((r + 1) * n + (k + 1) % n) as u32;
-            if PALM_FLIP[r][k] {
+            if flip {
                 part.add_face(vec![a, a1, b], "Skin");
                 part.add_face(vec![a1, b1, b], "Skin");
             } else {
@@ -2177,8 +2055,7 @@ pub fn compute_morphs(
     };
     let mirrored = |src: &Vec<[f64; 3]>| -> Vec<[f64; 3]> {
         let mut dst = zero();
-        for i in 0..nv {
-            let d = src[i];
+        for (i, &d) in src.iter().enumerate() {
             if d != [0.0; 3] {
                 let j = mirror_of(i);
                 dst[j] = [-d[0], d[1], d[2]];
@@ -2189,18 +2066,18 @@ pub fn compute_morphs(
     // Tabled fields.
     for (name, zone, o, delta) in crate::morph_tables::MORPH_TABLE {
         let entry = out.entry(name.to_string()).or_insert_with(zero);
-        for gi in head_offset..nv {
+        for (gi, slot) in entry.iter_mut().enumerate().skip(head_offset) {
             if body.zones[gi] == *zone && ord(gi) == *o {
-                entry[gi] = *delta;
+                *slot = *delta;
             }
         }
     }
     // Uniform morphs (absolute constants, all dumps identical).
     let uniform = |zones: &[&str], d: [f64; 3]| -> Vec<[f64; 3]> {
         let mut v = zero();
-        for gi in head_offset..nv {
+        for (gi, slot) in v.iter_mut().enumerate().skip(head_offset) {
             if zones.contains(&body.zones[gi].as_str()) {
-                v[gi] = d;
+                *slot = d;
             }
         }
         v
@@ -2224,10 +2101,10 @@ pub fn compute_morphs(
     // Fac_Ebr_Angry: exact station ramp dz = -0.0075 + (0.0097/8) * j,
     // j = station index within each brow (ordinal / 2).
     let mut angry = zero();
-    for gi in head_offset..nv {
+    for (gi, slot) in angry.iter_mut().enumerate().skip(head_offset) {
         if brow.contains(&body.zones[gi].as_str()) {
             let j = (ord(gi) / 2) as f64;
-            angry[gi] = [0.0, 0.0, -0.0075 + (0.0097 / 8.0) * j];
+            *slot = [0.0, 0.0, -0.0075 + (0.0097 / 8.0) * j];
         }
     }
     out.insert("Fac_Ebr_Angry".into(), angry);
@@ -2244,9 +2121,9 @@ pub fn compute_morphs(
         }
     }
     for (zone, o, delta) in crate::morph_tables::PUPIL_HEART_TABLE {
-        for gi in head_offset..nv {
+        for (gi, slot) in heart.iter_mut().enumerate().skip(head_offset) {
             if body.zones[gi] == *zone && ord(gi) == *o {
-                heart[gi] = *delta;
+                *slot = *delta;
             }
         }
     }
@@ -2489,4 +2366,131 @@ pub fn bone_table(
     arm_side(&mut rows, -1.0, "Right", &pt, rs, zs, chains_r);
     leg_side(&mut rows, -1.0, "Right", hip_x, rs, zs);
     rows
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn mini_spec() -> Value {
+        let torso: Vec<Value> = (0..12)
+            .map(|i| json!([1.45 - 0.05 * i as f64, 0.12, 0.09, 0.0]))
+            .collect();
+        let pelvis: Vec<Value> = (0..7)
+            .map(|i| json!([0.97 - 0.03 * i as f64, 0.16, 0.09, 0.0]))
+            .collect();
+        let leg_secs: Vec<Value> = (0..13)
+            .map(|i| json!([0.9 - 0.07 * i as f64, 0.08, 0.085, 0.0]))
+            .collect();
+        let head: Vec<Value> = (0..18)
+            .map(|i| {
+                json!([
+                    1.452 + 0.013 * i as f64,
+                    0.05,
+                    0.06,
+                    0.0,
+                    if i == 0 { 24 } else { 32 }
+                ])
+            })
+            .collect();
+        json!({
+            "z_scale": 1.0,
+            "torso_sections": torso,
+            "bust": {"amp": 0.03, "sigma": 0.05, "z": 1.225},
+            "pelvis_sections": pelvis,
+            "leg_mat": "Trouser",
+            "leg": {
+                "hip_x": 0.085,
+                "ring_segments": 16,
+                "toe_cap": [0.02, -0.1],
+                "sections": leg_secs
+            },
+            "arm": {
+                "shoulder": [0.17, 0.0, 1.398],
+                "elbow": [0.24, 0.005, 1.128],
+                "wrist": [0.27, 0.008, 0.878],
+                "radii": [0.052, 0.049, 0.043, 0.036, 0.039, 0.035, 0.029, 0.026],
+                "ring_segments": 12
+            },
+            "head_sections": head
+        })
+    }
+
+    #[test]
+    fn smoothstep_endpoints_and_midpoint() {
+        assert_eq!(smoothstep(-0.5), 0.0);
+        assert_eq!(smoothstep(0.5), 0.5);
+        assert_eq!(smoothstep(1.5), 1.0);
+    }
+
+    #[test]
+    fn torso_weights_match_dump_samples() {
+        // heir ring 0 (z = 1.452): Neck 0.995328 / Head 0.004672
+        let w = torso_weights(1.452, 1.0);
+        let neck = w.iter().find(|(b, _)| b.ends_with("Neck")).unwrap().1;
+        let head = w.iter().find(|(b, _)| b.ends_with("Head")).unwrap().1;
+        assert!((neck - 0.995328).abs() < 1e-5, "neck {neck}");
+        assert!((head - 0.004672).abs() < 1e-5, "head {head}");
+        // heir ring 10 (z = 0.99): Hips 0.216 / Spine 0.784
+        let w = torso_weights(0.99, 1.0);
+        let hips = w.iter().find(|(b, _)| b.ends_with("Hips")).unwrap().1;
+        let spine = w.iter().find(|(b, _)| b == "mixamorig:Spine").unwrap().1;
+        assert!((hips - 0.216).abs() < 1e-5, "hips {hips}");
+        assert!((spine - 0.784).abs() < 1e-5, "spine {spine}");
+    }
+
+    #[test]
+    fn torso_shape_and_uv_hash() {
+        let part = build_torso(&mini_spec());
+        assert_eq!(part.verts.len(), 289);
+        assert_eq!(part.faces.len(), 552);
+        // The torso UV layout is spec-independent; its hash is the
+        // measured constant of record from the oracle dumps.
+        assert_eq!(
+            part.uv_hash(),
+            "2d182d9de972f4a54d148c6a004a400d4c42bc08cbe9bced41bfea9a6a57e298"
+        );
+    }
+
+    #[test]
+    #[allow(clippy::excessive_precision)]
+    fn head_field_matches_probe_anchors() {
+        // Anchor values from the stage-1 probe corpus (cylinder grid
+        // at the template landmarks): the chin peak, the nose peak
+        // profile point, the carve peak, the lip peak.
+        let cases = [
+            ((0.0, -0.0595, 1.480), -0.0042000004045131484),
+            ((0.0, -0.0595, 1.556), -0.012802515770470617),
+            ((0.0298, -0.0478, 1.578), 0.0031634570251534368),
+            ((0.0, -0.0595, 1.514), -0.0038016127620661201),
+            ((-0.02, -0.03, 1.568), 0.0016366794052373283),
+        ];
+        for ((x, y, z), want) in cases {
+            let got = head_field(x, y, z, 1.514, 1.578);
+            assert!(
+                (got - want).abs() < 1e-9,
+                "field({x}, {y}, {z}) = {got}, want {want}"
+            );
+        }
+        // The back half is exactly zero.
+        assert!(head_field(0.03, 0.04, 1.578, 1.514, 1.578).abs() < 1e-30);
+        assert_eq!(carve_k(0.03, 0.0), 0.0);
+        assert_eq!(carve_k(0.03, 0.04), 0.0);
+    }
+
+    #[test]
+    fn pelvis_and_arm_and_head_counts() {
+        let spec = mini_spec();
+        let pelvis = build_pelvis_legs(&spec);
+        assert_eq!(pelvis.verts.len(), 587);
+        assert_eq!(pelvis.faces.len(), 1112);
+        let (arm, ring, _) = build_arm(&spec, 1.0);
+        assert_eq!(arm.verts.len(), 97);
+        assert_eq!(arm.faces.len(), 96);
+        assert_eq!(ring.len(), 12);
+        let head = build_head_loft(&spec);
+        assert_eq!(head.verts.len(), 569);
+        assert_eq!(head.faces.len(), 1112);
+    }
 }
