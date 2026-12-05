@@ -1208,6 +1208,22 @@ fn fieldcheck_mouth(args: &[String]) -> ExitCode {
             Box::new(tessitura_core::mouth_laws::MthSmileLaw),
             "Fac_Mth_Smile",
         ),
+        (
+            Box::new(tessitura_core::mouth_laws::MthLUpLaw),
+            "Fac_Mth_L_Up",
+        ),
+        (
+            Box::new(tessitura_core::mouth_laws::MthLDownLaw),
+            "Fac_Mth_L_Down",
+        ),
+        (
+            Box::new(tessitura_core::mouth_laws::MthLInLaw),
+            "Fac_Mth_L_In",
+        ),
+        (
+            Box::new(tessitura_core::mouth_laws::MthLOutLaw),
+            "Fac_Mth_L_Out",
+        ),
     ];
     let mut channels = Vec::new();
     for (law, channel) in &laws {

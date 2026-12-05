@@ -3,6 +3,17 @@
 //! viseme channels (Fac_Mth_Aa/Ee/Ii/Oo/Uu/Talk/Laugh/Shout/
 //! Open/Triangle, 29 entries each) and Fac_Mth_Smile (20
 //! entries, partial support), fitted JOINTLY as one law family.
+//! R2c Lane 2 adds the four sparse channels Fac_Mth_L_Up/
+//! Down/In/Out (10 entries each) and their mirrors
+//! Fac_Mth_R_{Up,Down,In,Out}: a side-gated cf ramp whose
+//! support {side * x > 0.006} is position-defined (the
+//! reproduce-first diagnostic in R2C-LANE-2-REPORT.md:
+//! the verbatim builder form reproduces all four dumps
+//! over every mouth-zone vert to <= 1.5e-07 mm, the
+//! measured support is exactly the position set on each
+//! dump's own sampling -- 10 points on heir/katya, 9 on
+//! sadie/prima-prefill -- and the ramp is live at
+//! non-native positions inside the set).
 //!
 //! The shared family form (pre-registered in the lane fit
 //! script before fitting; hypothesis from the reference
@@ -329,7 +340,155 @@ macro_rules! mouth_law {
     };
 }
 mouth_law!(MthAaLaw, "Fac_Mth_Aa", AA);mouth_law!(MthEeLaw, "Fac_Mth_Ee", EE);mouth_law!(MthIiLaw, "Fac_Mth_Ii", II);mouth_law!(MthOoLaw, "Fac_Mth_Oo", OO);mouth_law!(MthUuLaw, "Fac_Mth_Uu", UU);mouth_law!(MthTalkLaw, "Fac_Mth_Talk", TALK);mouth_law!(MthLaughLaw, "Fac_Mth_Laugh", LAUGH);mouth_law!(MthShoutLaw, "Fac_Mth_Shout", SHOUT);mouth_law!(MthOpenLaw, "Fac_Mth_Open", OPEN);mouth_law!(MthTriangleLaw, "Fac_Mth_Triangle", TRIANGLE);mouth_law!(MthSmileLaw, "Fac_Mth_Smile", SMILE);
-// Native mouth-zone rest positions (heir-b2 dump build_head
+
+/// One sparse channel's frozen coefficients: the cf-ramp
+/// gains of the side-gated form (metres).
+#[derive(Clone, Copy)]
+pub struct SparseCoef {
+    /// dx ramp gain (times S * cf * gate).
+    pub cx: f64,
+    /// dz ramp gain (times S * cf * gate).
+    pub cz: f64,
+}
+
+/// The sparse side-gated form at one rest position: the
+/// builders' corner block, verbatim in structure -- the
+/// channel acts only on the `side` half of the mouth
+/// (gate: side * x > 0.006, a position predicate), with the
+/// shared corner falloff cf and zone scale S. The support
+/// {side * x > 0.006} is position-defined: on the heir
+/// sampling it holds 10 verts, on sadie/prima-prefill 9
+/// different ones, and the form carries its full ramp at
+/// non-native positions inside the set (Lane 2 diagnostic,
+/// diag_results.json) -- the adopted table's 10 points are
+/// the native sampling of this law, not a point set.
+fn sparse_delta(c: &SparseCoef, zone: &str, pos: [f64; 3], side: f64) -> [f64; 3] {
+    let Some(s) = zone_scale(zone) else {
+        return [0.0; 3];
+    };
+    if side * pos[0] <= 0.006 {
+        return [0.0; 3];
+    }
+    let k = s * sstep(0.006, 0.016, pos[0].abs());
+    [k * c.cx, 0.0, k * c.cz]
+}
+
+/// Frozen coefficients of Fac_Mth_L_Up (linear LSQ on the training
+/// subset, 5 entries; builder constant
+/// recovered to 1.452e-10 m -- hero
+/// rule 4 cross-check).
+pub const L_UP: SparseCoef = SparseCoef {
+    cx: -0.0,
+    cz: 0.004199999854768774,
+};
+
+/// Frozen coefficients of Fac_Mth_L_Down (linear LSQ on the training
+/// subset, 5 entries; builder constant
+/// recovered to 1.452e-10 m -- hero
+/// rule 4 cross-check).
+pub const L_DOWN: SparseCoef = SparseCoef {
+    cx: -0.0,
+    cz: -0.004199999854768774,
+};
+
+/// Frozen coefficients of Fac_Mth_L_In (linear LSQ on the training
+/// subset, 5 entries; builder constant
+/// recovered to 4.090e-11 m -- hero
+/// rule 4 cross-check).
+pub const L_IN: SparseCoef = SparseCoef {
+    cx: -0.003400000040901954,
+    cz: -0.0,
+};
+
+/// Frozen coefficients of Fac_Mth_L_Out (linear LSQ on the training
+/// subset, 5 entries; builder constant
+/// recovered to 4.090e-11 m -- hero
+/// rule 4 cross-check).
+pub const L_OUT: SparseCoef = SparseCoef {
+    cx: 0.003400000040901954,
+    cz: -0.0,
+};
+
+/// Frozen coefficients of Fac_Mth_R_Up: DERIVED-BY-RELATION -- the
+/// position mirror of Fac_Mth_L_Up (dz carried, dx negated),
+/// stated here as data so the relation is checkable in the
+/// law set itself; the measured mirror identity on all four
+/// dumps is exact 0.0 (Lane 2 diagnostic Q5).
+pub const R_UP: SparseCoef = SparseCoef {
+    cx: 0.0,
+    cz: 0.004199999854768774,
+};
+
+/// Frozen coefficients of Fac_Mth_R_Down: DERIVED-BY-RELATION -- the
+/// position mirror of Fac_Mth_L_Down (dz carried, dx negated),
+/// stated here as data so the relation is checkable in the
+/// law set itself; the measured mirror identity on all four
+/// dumps is exact 0.0 (Lane 2 diagnostic Q5).
+pub const R_DOWN: SparseCoef = SparseCoef {
+    cx: 0.0,
+    cz: -0.004199999854768774,
+};
+
+/// Frozen coefficients of Fac_Mth_R_In: DERIVED-BY-RELATION -- the
+/// position mirror of Fac_Mth_L_In (dz carried, dx negated),
+/// stated here as data so the relation is checkable in the
+/// law set itself; the measured mirror identity on all four
+/// dumps is exact 0.0 (Lane 2 diagnostic Q5).
+pub const R_IN: SparseCoef = SparseCoef {
+    cx: 0.003400000040901954,
+    cz: -0.0,
+};
+
+/// Frozen coefficients of Fac_Mth_R_Out: DERIVED-BY-RELATION -- the
+/// position mirror of Fac_Mth_L_Out (dz carried, dx negated),
+/// stated here as data so the relation is checkable in the
+/// law set itself; the measured mirror identity on all four
+/// dumps is exact 0.0 (Lane 2 diagnostic Q5).
+pub const R_OUT: SparseCoef = SparseCoef {
+    cx: -0.003400000040901954,
+    cz: -0.0,
+};
+
+macro_rules! sparse_law {
+    ($name:ident, $ch:expr, $coef:expr, $side:expr) => {
+        /// One sparse side-gated channel (see the sparse
+        /// form above).
+        pub struct $name;
+
+        impl Law for $name {
+            fn eval(&self, channel: &str, zone: &str, t: f64) -> [f64; 3] {
+                if channel != $ch {
+                    return [0.0; 3];
+                }
+                let Some(pos) = native_pos(zone, t) else {
+                    return [0.0; 3];
+                };
+                sparse_delta(&$coef, zone, pos, $side)
+            }
+            fn eval_at(
+                &self,
+                channel: &str,
+                zone: &str,
+                pos: [f64; 3],
+                _spec: &DumpSpec,
+                _t: f64,
+            ) -> [f64; 3] {
+                if channel != $ch {
+                    return [0.0; 3];
+                }
+                sparse_delta(&$coef, zone, pos, $side)
+            }
+            fn describe(&self) -> String {
+                let c = $coef;
+                format!(
+                    "{} sparse law: gate side*x > 0.006 (side {}), dx = S*cf*gate*({}), dz = S*cf*gate*({}), cf = sstep(0.006, 0.016, |x|), S = zone scale (LIP 1.0 / MOUTH_IN 0.55 / TEETH 0.25) (linear LSQ on training subset)",
+                    $ch, $side, c.cx, c.cz
+                )
+            }
+        }
+    };
+}
+sparse_law!(MthLUpLaw, "Fac_Mth_L_Up", L_UP, 1.0);sparse_law!(MthLDownLaw, "Fac_Mth_L_Down", L_DOWN, 1.0);sparse_law!(MthLInLaw, "Fac_Mth_L_In", L_IN, 1.0);sparse_law!(MthLOutLaw, "Fac_Mth_L_Out", L_OUT, 1.0);sparse_law!(MthRUpLaw, "Fac_Mth_R_Up", R_UP, -1.0);sparse_law!(MthRDownLaw, "Fac_Mth_R_Down", R_DOWN, -1.0);sparse_law!(MthRInLaw, "Fac_Mth_R_In", R_IN, -1.0);sparse_law!(MthROutLaw, "Fac_Mth_R_Out", R_OUT, -1.0);// Native mouth-zone rest positions (heir-b2 dump build_head
 // output; rest-position data, not delta data).
 pub const LIP_POS3: [[f64; 3]; 8] = [
     [-0.020972965285182, -0.0475132130086422, 1.5049999952316284],
@@ -367,6 +526,59 @@ pub const LIP_POS3: [[f64; 3]; 8] = [
 #[cfg(test)]
 mod tests {
     use super::*;
+
+
+    #[test]
+    fn sparse_support_is_position_defined() {
+        // Outside {x > 0.006} the L laws are exactly zero at
+        // native verts: LIP ordinals 0,1,2,5,6 (x <= 0.006 or
+        // the R half), MOUTH_IN 0,3,4,5,6,7,8,9,10,11, TEETH
+        // 0,1,2,3 -- the adopted table's gaps are the form's
+        // own zero set (Check C.3), as Smile's were.
+        let law = MthLUpLaw;
+        for ord in [0u32, 1, 2, 5, 6] {
+            assert_eq!(law.eval("Fac_Mth_L_Up", "LIP", ord as f64 / 7.0), [0.0; 3]);
+        }
+        for ord in [0u32, 3, 4, 5, 6, 7, 8, 9, 10, 11] {
+            assert_eq!(law.eval("Fac_Mth_L_Up", "MOUTH_IN", ord as f64 / 12.0), [0.0; 3]);
+        }
+        for ord in [0u32, 1, 2, 3] {
+            assert_eq!(law.eval("Fac_Mth_L_Up", "TEETH", ord as f64 / 7.0), [0.0; 3]);
+        }
+        // Inside the set the ramp is live at native verts and
+        // between them (densified midpoint of LIP 3..4).
+        let d = law.eval("Fac_Mth_L_Up", "LIP", 3.5 / 7.0);
+        assert!(d[2] > 0.004, "densified midpoint dz {d:?}");
+        // The R law is exactly zero on the L half.
+        let r = MthRUpLaw;
+        assert_eq!(r.eval("Fac_Mth_R_Up", "LIP", 4.0 / 7.0), [0.0; 3]);
+        assert!(r.eval("Fac_Mth_R_Up", "LIP", 0.0)[2] > 0.004);
+    }
+
+    #[test]
+    fn sparse_mirror_identity() {
+        // For every sampled position, the R sparse delta at
+        // the mirrored position is the mirror of the L sparse
+        // delta -- the DERIVED-BY-RELATION identity, checked
+        // on the law pair itself over a position grid.
+        let pairs = [
+            (L_UP, R_UP),
+            (L_DOWN, R_DOWN),
+            (L_IN, R_IN),
+            (L_OUT, R_OUT),
+        ];
+        for (lc, rc) in pairs {
+            for zone in ["LIP", "MOUTH_IN", "TEETH"] {
+                for i in 0..=40 {
+                    let x = -0.024 + 0.0012 * i as f64;
+                    let pos = [x, -0.05, 1.51];
+                    let l = sparse_delta(&lc, zone, pos, 1.0);
+                    let r = sparse_delta(&rc, zone, [-x, -0.05, 1.51], -1.0);
+                    assert_eq!(r, [-l[0], l[1], l[2]], "zone {zone} x {x}");
+                }
+            }
+        }
+    }
 
     #[test]
     fn smile_support_is_zero_to_dust() {
