@@ -1,0 +1,363 @@
+{
+  "contents_rule": "every row that binds a vertex of the merged build, plus every row on such a row's parent chain",
+  "derived_from": {
+    "bab_table": "tessitura bab_params::BONE_TABLE (19 rows, positions verbatim by the name map)",
+    "factory_conventions": "tessitura geometry::bone_table: mixamorig: frame, Spine1 chain fractions [0.243902, 0.536585] of the Spine-head to Spine2-tail span, eye tail offset (0, -0.0336 * radial_scale, 0), Head length 0.18 * seat ZS",
+    "head_row": "head = Neck tail (chain contiguity, both source tables); tail = head + 0.18 * seat ZS",
+    "head_spec": {
+      "eye_spacing": 0.0377,
+      "eye_z": 1.7388429752066117,
+      "eyeball_centre_y": -0.048024,
+      "head_width": 1.0
+    },
+    "neck_row": "the BaB neck row verbatim (the merged build's neck verts were authored against this pivot); the seat-dilated factory Neck was considered and refused (it would re-pivot the body's neck by +111 mm)"
+  },
+  "excluded": {
+    "reason": "bind no vertex of this build (no hand build exists in it); they arrive with the hand seat, derived then under the same rule",
+    "rows": [
+      "mixamorig:LeftHandThumb1",
+      "mixamorig:LeftHandThumb2",
+      "mixamorig:LeftHandThumb3",
+      "mixamorig:LeftHandIndex1",
+      "mixamorig:LeftHandIndex2",
+      "mixamorig:LeftHandIndex3",
+      "mixamorig:LeftHandMiddle1",
+      "mixamorig:LeftHandMiddle2",
+      "mixamorig:LeftHandMiddle3",
+      "mixamorig:LeftHandRing1",
+      "mixamorig:LeftHandRing2",
+      "mixamorig:LeftHandRing3",
+      "mixamorig:LeftHandPinky1",
+      "mixamorig:LeftHandPinky2",
+      "mixamorig:LeftHandPinky3",
+      "mixamorig:LeftToeBase",
+      "mixamorig:RightHandThumb1",
+      "mixamorig:RightHandThumb2",
+      "mixamorig:RightHandThumb3",
+      "mixamorig:RightHandIndex1",
+      "mixamorig:RightHandIndex2",
+      "mixamorig:RightHandIndex3",
+      "mixamorig:RightHandMiddle1",
+      "mixamorig:RightHandMiddle2",
+      "mixamorig:RightHandMiddle3",
+      "mixamorig:RightHandRing1",
+      "mixamorig:RightHandRing2",
+      "mixamorig:RightHandRing3",
+      "mixamorig:RightHandPinky1",
+      "mixamorig:RightHandPinky2",
+      "mixamorig:RightHandPinky3",
+      "mixamorig:RightToeBase"
+    ]
+  },
+  "format": "bab-merged-bones/1",
+  "rows": [
+    {
+      "head": [
+        0.0,
+        0.0,
+        0.9
+      ],
+      "name": "mixamorig:Hips",
+      "parent": null,
+      "tail": [
+        0.0,
+        0.0,
+        1.02
+      ]
+    },
+    {
+      "head": [
+        0.0,
+        0.0,
+        1.02
+      ],
+      "name": "mixamorig:Spine",
+      "parent": "mixamorig:Hips",
+      "tail": [
+        0.0,
+        0.0,
+        1.122439024390244
+      ]
+    },
+    {
+      "head": [
+        0.0,
+        0.0,
+        1.122439024390244
+      ],
+      "name": "mixamorig:Spine1",
+      "parent": "mixamorig:Spine",
+      "tail": [
+        0.0,
+        0.0,
+        1.2453658536585366
+      ]
+    },
+    {
+      "head": [
+        0.0,
+        0.0,
+        1.2453658536585366
+      ],
+      "name": "mixamorig:Spine2",
+      "parent": "mixamorig:Spine1",
+      "tail": [
+        0.0,
+        0.0,
+        1.44
+      ]
+    },
+    {
+      "head": [
+        0.0,
+        0.0,
+        1.47
+      ],
+      "name": "mixamorig:Neck",
+      "parent": "mixamorig:Spine2",
+      "tail": [
+        0.0,
+        0.0,
+        1.575
+      ]
+    },
+    {
+      "head": [
+        0.0,
+        0.0,
+        1.575
+      ],
+      "name": "mixamorig:Head",
+      "parent": "mixamorig:Neck",
+      "tail": [
+        0.0,
+        0.0,
+        1.7733471074380165
+      ]
+    },
+    {
+      "head": [
+        0.0377,
+        -0.048024,
+        1.7388429752066117
+      ],
+      "name": "mixamorig:LeftEye",
+      "parent": "mixamorig:Head",
+      "tail": [
+        0.0377,
+        -0.087,
+        1.7388429752066117
+      ]
+    },
+    {
+      "head": [
+        0.0,
+        0.0,
+        1.44
+      ],
+      "name": "mixamorig:LeftShoulder",
+      "parent": "mixamorig:Spine2",
+      "tail": [
+        0.16,
+        0.0,
+        1.445
+      ]
+    },
+    {
+      "head": [
+        0.195,
+        0.0,
+        1.445
+      ],
+      "name": "mixamorig:LeftArm",
+      "parent": "mixamorig:LeftShoulder",
+      "tail": [
+        0.475,
+        0.0,
+        1.445
+      ]
+    },
+    {
+      "head": [
+        0.475,
+        0.0,
+        1.445
+      ],
+      "name": "mixamorig:LeftForeArm",
+      "parent": "mixamorig:LeftArm",
+      "tail": [
+        0.735,
+        0.0,
+        1.445
+      ]
+    },
+    {
+      "head": [
+        0.735,
+        0.0,
+        1.445
+      ],
+      "name": "mixamorig:LeftHand",
+      "parent": "mixamorig:LeftForeArm",
+      "tail": [
+        0.845,
+        0.0,
+        1.445
+      ]
+    },
+    {
+      "head": [
+        0.088,
+        -0.002,
+        0.9
+      ],
+      "name": "mixamorig:LeftUpLeg",
+      "parent": "mixamorig:Hips",
+      "tail": [
+        0.096,
+        0.0,
+        0.51
+      ]
+    },
+    {
+      "head": [
+        0.096,
+        0.0,
+        0.51
+      ],
+      "name": "mixamorig:LeftLeg",
+      "parent": "mixamorig:LeftUpLeg",
+      "tail": [
+        0.08,
+        -0.01,
+        0.095
+      ]
+    },
+    {
+      "head": [
+        0.08,
+        -0.01,
+        0.095
+      ],
+      "name": "mixamorig:LeftFoot",
+      "parent": "mixamorig:LeftLeg",
+      "tail": [
+        0.072,
+        -0.16,
+        0.03
+      ]
+    },
+    {
+      "head": [
+        -0.0377,
+        -0.048024,
+        1.7388429752066117
+      ],
+      "name": "mixamorig:RightEye",
+      "parent": "mixamorig:Head",
+      "tail": [
+        -0.0377,
+        -0.087,
+        1.7388429752066117
+      ]
+    },
+    {
+      "head": [
+        0.0,
+        0.0,
+        1.44
+      ],
+      "name": "mixamorig:RightShoulder",
+      "parent": "mixamorig:Spine2",
+      "tail": [
+        -0.16,
+        0.0,
+        1.445
+      ]
+    },
+    {
+      "head": [
+        -0.195,
+        0.0,
+        1.445
+      ],
+      "name": "mixamorig:RightArm",
+      "parent": "mixamorig:RightShoulder",
+      "tail": [
+        -0.475,
+        0.0,
+        1.445
+      ]
+    },
+    {
+      "head": [
+        -0.475,
+        0.0,
+        1.445
+      ],
+      "name": "mixamorig:RightForeArm",
+      "parent": "mixamorig:RightArm",
+      "tail": [
+        -0.735,
+        0.0,
+        1.445
+      ]
+    },
+    {
+      "head": [
+        -0.735,
+        0.0,
+        1.445
+      ],
+      "name": "mixamorig:RightHand",
+      "parent": "mixamorig:RightForeArm",
+      "tail": [
+        -0.845,
+        0.0,
+        1.445
+      ]
+    },
+    {
+      "head": [
+        -0.088,
+        -0.002,
+        0.9
+      ],
+      "name": "mixamorig:RightUpLeg",
+      "parent": "mixamorig:Hips",
+      "tail": [
+        -0.096,
+        0.0,
+        0.51
+      ]
+    },
+    {
+      "head": [
+        -0.096,
+        0.0,
+        0.51
+      ],
+      "name": "mixamorig:RightLeg",
+      "parent": "mixamorig:RightUpLeg",
+      "tail": [
+        -0.08,
+        -0.01,
+        0.095
+      ]
+    },
+    {
+      "head": [
+        -0.08,
+        -0.01,
+        0.095
+      ],
+      "name": "mixamorig:RightFoot",
+      "parent": "mixamorig:RightLeg",
+      "tail": [
+        -0.072,
+        -0.16,
+        0.03
+      ]
+    }
+  ]
+}
