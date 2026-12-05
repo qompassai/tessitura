@@ -168,6 +168,7 @@ fn cmd_t1_build(spec_path: &str, out_path: &str) {
     let torso = tessitura_core::geometry::build_torso(&scaled);
     let pelvis = tessitura_core::geometry::build_pelvis_legs(&scaled);
     let head_loft = tessitura_core::geometry::build_head_loft(&scaled);
+    let (head, anchors, _neck) = tessitura_core::geometry::build_head(&scaled);
     let (arm_l, _, _) = tessitura_core::geometry::build_arm(&scaled, 1.0);
     let (arm_r, _, _) = tessitura_core::geometry::build_arm(&scaled, -1.0);
     let dump = |p: &tessitura_core::part::Part| -> serde_json::Value {
@@ -183,6 +184,7 @@ fn cmd_t1_build(spec_path: &str, out_path: &str) {
     let out = serde_json::json!({
         "torso": dump(&torso), "pelvis": dump(&pelvis), "head_loft": dump(&head_loft),
         "arm_l": dump(&arm_l), "arm_r": dump(&arm_r),
+        "head": dump(&head), "anchors": anchors,
     });
     std::fs::write(out_path, serde_json::to_string(&out).expect("json")).expect("write out");
     println!("wrote {out_path}");

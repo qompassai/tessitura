@@ -866,6 +866,673 @@ fn head_field(x: f64, y_rel: f64, z: f64, mouth_z: f64, eye_z: f64) -> f64 {
         + carve_k(x, y_rel) * gauss(z, eye_z, CARVE_SIGMA_Z)
 }
 
+// ---------------------------------------------------------------------------
+// Stage 2: the full head — loft + eye assemblies + ears + teeth +
+// mouth + optional freckles. Measured against the batch-2 builder's
+// build_head dumps (heir/sadie/katya/prima). Constructions:
+//  * sclera: sphere at the eye centre, radius eyeball_r, 8 rings of
+//    12 (phi = j*pi/7), quad bands; both eyes use the same world-frame
+//    angles at mirrored centres.
+//  * iris / pupil / heart / irisB: flat fans (centre + 14) in planes
+//    y = eyeball_centre_y + absolute offsets (-0.0118 / -0.0129 /
+//    -0.0134); ring radii iris_r / pupil_r; the heart fan is collapsed
+//    to a point in the base build (its ring lives in the anchors map).
+//    irisB is a small offset disc (radius 0.0016, Sclera material).
+//  * ears: polar grid (5 rings x 8, phi = j*pi/4) on an ellipsoid with
+//    template centre (+-0.0695, -0.002, 1.566) and semi-axes
+//    (0.005, 0.008, 0.014), scaled per-axis.
+//  * teeth: an absolute box (x +-0.0105, y {-0.052, -0.0496},
+//    z = 1.516*zs +- 0.0028); mouth interior: fan, centre
+//    (0, -0.0498, 1.5135*zs), ring (0.0085 cos, -0.0498, +0.0058 sin).
+//  * lashes / brows: template station tables rel the eye centre
+//    (x, z exact across dumps; the y rule is surface-coupled and not
+//    yet closed — the table carries the template girl's y; per-girl
+//    deviations are recorded in docs/T1-RECORD.md). The right side
+//    emits the left's station pairs in reverse order, x mirrored.
+//    Brow z is anchored at brow_z, not eye_z.
+//  * freckles (spec flag): 14 hexagon fans (ring radius 0.0016,
+//    y dip -0.0002) at measured scaled-space centres — single-instance
+//    derivation (sadie-b2 is the only freckled spec of record).
+// ---------------------------------------------------------------------------
+
+const LASH_U_TABLE: [[f64; 3]; 22] = [
+    [
+        0.016577220184286846,
+        -0.012890690987380514,
+        0.0011209936141967081,
+    ],
+    [
+        0.019251141388391714,
+        -0.012890690987380514,
+        0.001301953315734794,
+    ],
+    [
+        0.015336057150486818,
+        -0.013104380551810117,
+        0.0042995901107787393,
+    ],
+    [
+        0.017911069976914787,
+        -0.013104380551810117,
+        0.0050215215682982706,
+    ],
+    [
+        0.012741307966487925,
+        -0.013576781926204248,
+        0.0070640535354613565,
+    ],
+    [
+        0.01506840848431145,
+        -0.013576781926204248,
+        0.0083543748855590128,
+    ],
+    [
+        0.0090634863155404297,
+        -0.014308425100316706,
+        0.0091577262878417276,
+    ],
+    [
+        0.010919763906714841,
+        -0.014308425100316706,
+        0.01103336524963372,
+    ],
+    [
+        0.0046844498152585345,
+        -0.015279865594991705,
+        0.010422894477844169,
+    ],
+    [
+        0.0057556128747684454,
+        -0.015279865594991705,
+        0.012806365013122489,
+    ],
+    [
+        9.5859016557842125e-10,
+        -0.016437455389425926,
+        0.010835954666137626,
+    ],
+    [
+        9.5859016557842125e-10,
+        -0.016437455389425926,
+        0.013435909271240165,
+    ],
+    [
+        -0.0046844498183309415,
+        -0.017688411712154899,
+        0.010422894477844169,
+    ],
+    [
+        -0.0057556128778408489,
+        -0.017688411712154899,
+        0.012806365013122489,
+    ],
+    [
+        -0.0090634824781073743,
+        -0.018908574862086899,
+        0.0091577262878417276,
+    ],
+    [
+        -0.010919760069281786,
+        -0.018908574862086899,
+        0.01103336524963372,
+    ],
+    [
+        -0.012741307969560328,
+        -0.019960696695514563,
+        0.0070640535354613565,
+    ],
+    [
+        -0.015068408487383854,
+        -0.019960696695514563,
+        0.0083543748855590128,
+    ],
+    [
+        -0.015336057153559225,
+        -0.020717606555063703,
+        0.0042995901107787393,
+    ],
+    [
+        -0.017911068059734463,
+        -0.020717606555063703,
+        0.0050215215682982706,
+    ],
+    [
+        -0.016577216346853788,
+        -0.021084102150828572,
+        0.0011209936141967081,
+    ],
+    [
+        -0.019251137550958655,
+        -0.021084102150828572,
+        0.001301953315734794,
+    ],
+];
+
+const LASH_D_TABLE: [[f64; 3]; 22] = [
+    [
+        -0.015555190634481686,
+        -0.0208424421851168,
+        -0.0026773719787598349,
+    ],
+    [
+        -0.016976291910581982,
+        -0.0208424421851168,
+        -0.002921989440918038,
+    ],
+    [
+        -0.01394534099655053,
+        -0.020384304448009767,
+        -0.0053096323013306357,
+    ],
+    [
+        -0.015288853500921702,
+        -0.020384304448009767,
+        -0.0058210401535034872,
+    ],
+    [
+        -0.01135906396760154,
+        -0.019660718654357284,
+        -0.007549217224121163,
+    ],
+    [
+        -0.012549708992550056,
+        -0.019660718654357284,
+        -0.008340528488159249,
+    ],
+    [
+        -0.0079982107539766853,
+        -0.018743452329733942,
+        -0.0092372207641602255,
+    ],
+    [
+        -0.0089264647647277588,
+        -0.018743452329733942,
+        -0.010309150695800851,
+    ],
+    [
+        -0.0041214547605858652,
+        -0.0177195697329708,
+        -0.010271242141723702,
+    ],
+    [
+        -0.0046449694221781697,
+        -0.0177195697329708,
+        -0.011575868606567452,
+    ],
+    [
+        9.5859016557842125e-10,
+        -0.016679557013265865,
+        -0.010615995407104561,
+    ],
+    [
+        9.5859016557842125e-10,
+        -0.016679557013265865,
+        -0.012015989303588936,
+    ],
+    [
+        0.0041214547575134583,
+        -0.015705193893934037,
+        -0.010271242141723702,
+    ],
+    [
+        0.0046449694191057628,
+        -0.015705193893934037,
+        -0.011575868606567452,
+    ],
+    [
+        0.0079982107509042819,
+        -0.014860524644065148,
+        -0.0092372207641602255,
+    ],
+    [
+        0.0089264686021608142,
+        -0.014860524644065148,
+        -0.010309150695800851,
+    ],
+    [
+        0.011359063964529133,
+        -0.014187103532761647,
+        -0.007549217224121163,
+    ],
+    [
+        0.012549712829983115,
+        -0.014187103532761647,
+        -0.008340528488159249,
+    ],
+    [
+        0.013945344833983589,
+        -0.0137055579148617,
+        -0.0053096323013306357,
+    ],
+    [
+        0.015288853497849295,
+        -0.0137055579148617,
+        -0.0058210401535034872,
+    ],
+    [
+        0.01555519255166201,
+        -0.013421621665020582,
+        -0.0026773719787598349,
+    ],
+    [
+        0.016976294787888674,
+        -0.013421621665020582,
+        -0.002921989440918038,
+    ],
+];
+
+const BROW_TABLE: [[f64; 3]; 18] = [
+    [
+        -0.021159793875881079,
+        -0.012424303844540394,
+        0.024499961853027274,
+    ],
+    [
+        -0.021159793875881079,
+        -0.013042859494809024,
+        0.027499982833862235,
+    ],
+    [
+        -0.01587628953542906,
+        -0.010777295396008447,
+        0.025919744491577079,
+    ],
+    [
+        -0.01587628953542906,
+        -0.011395851046277078,
+        0.02891976547241204,
+    ],
+    [
+        -0.010592783274724311,
+        -0.0089674072703135391,
+        0.02709479045867913,
+    ],
+    [
+        -0.010592783274724311,
+        -0.0095859629205821764,
+        0.030094811439514091,
+    ],
+    [
+        -0.0053092789342722956,
+        -0.0071810576025972683,
+        0.027817794799804618,
+    ],
+    [
+        -0.0053092789342722956,
+        -0.0077996132528658987,
+        0.030817815780639579,
+    ],
+    [
+        -2.5772673567549254e-05,
+        -0.0055755880611459002,
+        0.027949997901916435,
+    ],
+    [
+        -2.5772673567549254e-05,
+        -0.0061941437114145376,
+        0.030950018882751396,
+    ],
+    [
+        0.0052577335871372005,
+        -0.0042222246602638472,
+        0.02744276237487786,
+    ],
+    [
+        0.0052577335871372005,
+        -0.0048407841510379468,
+        0.030442783355712821,
+    ],
+    [
+        0.010541236007336488,
+        -0.0030697849836546151,
+        0.026344844818115165,
+    ],
+    [
+        0.010541236007336488,
+        -0.0036883406339232455,
+        0.029344865798950126,
+    ],
+    [
+        0.015824742268041238,
+        -0.0019506847349638826,
+        0.024794766426086357,
+    ],
+    [
+        0.015824742268041238,
+        -0.0025692442257379752,
+        0.027794787406921317,
+    ],
+    [
+        0.021108248528745988,
+        -0.000624005166034107,
+        0.022999951362609794,
+    ],
+    [
+        0.021108248528745988,
+        -0.0012425646568082066,
+        0.025999972343444755,
+    ],
+];
+
+/// Heart-highlight anchor ring rel the heart centre (scaled space),
+/// in heart-vert order; the base fan collapses to the centre and the
+/// morphs expand it to this ring.
+const HEART_ANCHORS: [[f64; 2]; 14] = [
+    [0.0, 0.00105],
+    [0.000274, 0.001758],
+    [0.001606, 0.002503],
+    [0.003114, 0.001684],
+    [0.003114, -0.000054],
+    [0.001606, -0.001658],
+    [0.000274, -0.002974],
+    [0.0, -0.00357],
+    [-0.000274, -0.002974],
+    [-0.001606, -0.001658],
+    [-0.003114, -0.000054],
+    [-0.003114, 0.001684],
+    [-0.001606, 0.002503],
+    [-0.000274, 0.001758],
+];
+
+/// Freckle centres (scaled space; x, y, and z as eye_z - dz) measured
+/// from sadie-b2, the only freckled spec of record.
+const FRECKLES: [[f64; 3]; 14] = [
+    [-0.034, -0.051767, 0.030],
+    [-0.027, -0.054835, 0.033],
+    [-0.020, -0.057085, 0.029],
+    [-0.013, -0.058613, 0.032],
+    [0.013, -0.058613, 0.032],
+    [0.020, -0.057085, 0.029],
+    [0.027, -0.054835, 0.033],
+    [0.034, -0.051767, 0.030],
+    [-0.006, -0.059474, 0.021],
+    [0.006, -0.059474, 0.021],
+    [-0.030, -0.051705, 0.041],
+    [-0.023, -0.054487, 0.043],
+    [0.023, -0.054487, 0.043],
+    [0.030, -0.051705, 0.041],
+];
+
+fn head_bone() -> Vec<(String, f64)> {
+    vec![("mixamorig:Head".to_string(), 1.0)]
+}
+
+fn disc_fan(
+    part: &mut Part,
+    centre: [f64; 3],
+    radius: f64,
+    zone: &str,
+    bone: &str,
+    material: &str,
+    flat_uv: bool,
+) -> u32 {
+    let base = part.verts.len() as u32;
+    let w = vec![(bone.to_string(), 1.0)];
+    part.add_vert(centre, zone, w.clone(), [0.5, 0.5]);
+    for m in 0..14 {
+        let t = (m as f64) * std::f64::consts::TAU / 14.0;
+        let pos = [
+            centre[0] + radius * t.cos(),
+            centre[1],
+            centre[2] + radius * t.sin(),
+        ];
+        let uv = if flat_uv {
+            [0.5, 0.5]
+        } else {
+            [0.5 + 0.5 * t.cos(), 0.5 + 0.5 * t.sin()]
+        };
+        part.add_vert(pos, zone, w.clone(), uv);
+    }
+    for m in 0..14u32 {
+        let cur = base + 1 + m;
+        let next = base + 1 + (m + 1) % 14;
+        part.add_face(vec![base, next, cur], material);
+    }
+    base
+}
+
+/// Build the full head part. Returns (part, anchors, neck ring) —
+/// the reference builder's build_head triple.
+pub fn build_head(spec: &Value) -> (Part, std::collections::BTreeMap<String, [f64; 3]>, Vec<u32>) {
+    let mut part = build_head_loft(spec);
+    part.name = "head".to_string();
+    let face = &spec["face"];
+    let zs = spec["z_scale"].as_f64().unwrap_or(1.0);
+    let rs = spec["radial_scale"].as_f64().unwrap_or(1.0);
+    let eye_x = face["eye_x"].as_f64().unwrap_or(0.0325);
+    let eye_z = face["eye_z"].as_f64().unwrap_or(1.578);
+    let brow_z = face["brow_z"].as_f64().unwrap_or(1.604);
+    let eyeball_cy = face["eyeball_centre_y"].as_f64().unwrap_or(-0.0414);
+    let eyeball_r = face["eyeball_r"].as_f64().unwrap_or(0.0128);
+    let iris_r = face["iris_r"].as_f64().unwrap_or(0.0076);
+    let pupil_r = face["pupil_r"].as_f64().unwrap_or(0.0038);
+    let mut anchors = std::collections::BTreeMap::new();
+
+    for side in [1.0f64, -1.0] {
+        let left = side > 0.0;
+        let eye_bone = if left {
+            "mixamorig:LeftEye"
+        } else {
+            "mixamorig:RightEye"
+        };
+        let ew = vec![(eye_bone.to_string(), 1.0)];
+        let cx = side * eye_x;
+        let cy = eyeball_cy;
+        let cz = eye_z;
+        // --- sclera sphere: 8 rings x 12, quad bands.
+        let sbase = part.verts.len() as u32;
+        for j in 0..8 {
+            let phi = (j as f64) * std::f64::consts::PI / 7.0;
+            for k in 0..12 {
+                let t = (k as f64) * std::f64::consts::TAU / 12.0;
+                let pos = [
+                    cx + eyeball_r * phi.sin() * t.cos(),
+                    cy - eyeball_r * phi.cos(),
+                    cz + eyeball_r * phi.sin() * t.sin(),
+                ];
+                part.add_vert(
+                    pos,
+                    "EYE_S",
+                    ew.clone(),
+                    [(k as f64) / 12.0, (j as f64) / 7.0],
+                );
+            }
+        }
+        for j in 0..7u32 {
+            for k in 0..12u32 {
+                let a = sbase + j * 12 + k;
+                let a1 = sbase + j * 12 + (k + 1) % 12;
+                let b = sbase + (j + 1) * 12 + k;
+                let b1 = sbase + (j + 1) * 12 + (k + 1) % 12;
+                part.add_face(vec![a, b, b1, a1], "Sclera");
+            }
+        }
+        // --- iris / pupil / irisB / heart fans.
+        disc_fan(
+            &mut part,
+            [cx, cy - 0.0118, cz],
+            iris_r,
+            "EYE_I",
+            eye_bone,
+            "Iris",
+            false,
+        );
+        disc_fan(
+            &mut part,
+            [cx, cy - 0.0129, cz],
+            pupil_r,
+            "PUPIL",
+            eye_bone,
+            "Pupil",
+            false,
+        );
+        disc_fan(
+            &mut part,
+            [cx - side * 0.0021, cy - 0.0124, cz + 0.0031],
+            0.0016,
+            "EYE_I",
+            eye_bone,
+            "Sclera",
+            false,
+        );
+        let heart_base = disc_fan(
+            &mut part,
+            [cx, cy - 0.0134, cz],
+            0.0,
+            "HEART",
+            eye_bone,
+            "Heart",
+            true,
+        );
+        for (i, a) in HEART_ANCHORS.iter().enumerate() {
+            let idx = heart_base + 1 + i as u32;
+            anchors.insert(idx.to_string(), [cx + a[0], cy - 0.0134, cz + a[1]]);
+        }
+        // --- lash / brow ribbons from the template tables.
+        let ribbon = |part: &mut Part,
+                      table: &[[f64; 3]],
+                      zone: &str,
+                      material: &str,
+                      z_anchor: f64,
+                      pairs: usize,
+                      reverse_right: bool| {
+            let base = part.verts.len() as u32;
+            let order: Vec<usize> = if left || !reverse_right {
+                (0..pairs).collect()
+            } else {
+                (0..pairs).rev().collect()
+            };
+            for (emit_j, &src_j) in order.iter().enumerate() {
+                for e in 0..2 {
+                    let s = table[src_j * 2 + e];
+                    let pos = [cx + side * s[0] * rs, cy + s[1] * rs, z_anchor + s[2] * zs];
+                    let u = (emit_j as f64) / ((pairs - 1) as f64);
+                    part.add_vert(pos, zone, head_bone(), [u, if e == 0 { 0.0 } else { 0.05 }]);
+                }
+            }
+            for j in 0..pairs - 1 {
+                let a = base + (2 * j) as u32;
+                part.add_face(vec![a, a + 2, a + 3, a + 1], material);
+            }
+        };
+        let (uz, dz, bz) = if left {
+            ("LASH_U_L", "LASH_D_L", "BROW_L")
+        } else {
+            ("LASH_U_R", "LASH_D_R", "BROW_R")
+        };
+        ribbon(&mut part, &LASH_U_TABLE, uz, "Lash", cz, 11, true);
+        ribbon(&mut part, &LASH_D_TABLE, dz, "Lash", cz, 11, true);
+        // The brow table's z is rel eye_z, but the builder anchors
+        // the brow at brow_z: z = brow_z + (s_z - (brow_z - eye_z)).
+        ribbon(
+            &mut part,
+            &BROW_TABLE,
+            bz,
+            "Brow",
+            brow_z - (brow_z - eye_z),
+            9,
+            false,
+        );
+        // --- ear: polar grid on an ellipsoid.
+        let ebase = part.verts.len() as u32;
+        let ec = [side * 0.0695 * rs, -0.002 * rs, 1.566 * zs];
+        let (ax, ay, az) = (0.005 * rs, 0.008 * rs, 0.014 * zs);
+        for j in 0..5 {
+            let phi = (j as f64) * std::f64::consts::PI / 4.0;
+            for k in 0..8 {
+                let t = (k as f64) * std::f64::consts::TAU / 8.0;
+                let pos = [
+                    ec[0] + ax * phi.sin() * t.cos(),
+                    ec[1] + ay * phi.sin() * t.sin(),
+                    ec[2] + az * phi.cos(),
+                ];
+                part.add_vert(
+                    pos,
+                    "SKIN",
+                    head_bone(),
+                    [(k as f64) / 8.0, (j as f64) / 4.0],
+                );
+            }
+        }
+        for j in 0..4u32 {
+            for k in 0..8u32 {
+                let a = ebase + j * 8 + k;
+                let a1 = ebase + j * 8 + (k + 1) % 8;
+                let b = ebase + (j + 1) * 8 + k;
+                let b1 = ebase + (j + 1) * 8 + (k + 1) % 8;
+                part.add_face(vec![a, a1, b1, b], "Skin");
+            }
+        }
+    }
+
+    // --- teeth box.
+    let tbase = part.verts.len() as u32;
+    let (tzc, thz) = (1.516 * zs, 0.0028);
+    for x in [-0.0105, 0.0105] {
+        for y in [-0.052, -0.0496] {
+            for z in [tzc - thz, tzc + thz] {
+                part.add_vert([x, y, z], "TEETH", head_bone(), [0.5, 0.5]);
+            }
+        }
+    }
+    for (a, b, c, dd) in [
+        (0, 1, 3, 2),
+        (4, 6, 7, 5),
+        (0, 4, 5, 1),
+        (2, 3, 7, 6),
+        (0, 2, 6, 4),
+        (1, 5, 7, 3),
+    ] {
+        part.add_face(vec![tbase + a, tbase + b, tbase + c, tbase + dd], "Teeth");
+    }
+    // --- mouth interior fan.
+    let mzc = 1.5135 * zs;
+    let mbase = part.verts.len() as u32;
+    part.add_vert([0.0, -0.0498, mzc], "MOUTH_IN", head_bone(), [0.5, 0.5]);
+    for k in 0..12 {
+        let t = (k as f64) * std::f64::consts::TAU / 12.0;
+        part.add_vert(
+            [0.0085 * t.cos(), -0.0498, mzc + 0.0058 * t.sin()],
+            "MOUTH_IN",
+            head_bone(),
+            [0.5, 0.5],
+        );
+    }
+    for k in 0..12u32 {
+        let cur = mbase + 1 + k;
+        let next = mbase + 1 + (k + 1) % 12;
+        part.add_face(vec![mbase, next, cur], "Mouth");
+    }
+    // --- freckles (spec flag).
+    if spec["freckles"].as_bool().unwrap_or(false) {
+        for f in FRECKLES {
+            let cen = [f[0], f[1], eye_z - f[2]];
+            let cbase = part.verts.len() as u32;
+            part.add_vert(cen, "SKIN", head_bone(), [0.5, 0.5]);
+            for k in 0..6 {
+                let t = (k as f64) * std::f64::consts::TAU / 6.0;
+                part.add_vert(
+                    [
+                        cen[0] + 0.0016 * t.cos(),
+                        cen[1] - 0.0002,
+                        cen[2] + 0.0016 * t.sin(),
+                    ],
+                    "SKIN",
+                    head_bone(),
+                    [0.5, 0.5],
+                );
+            }
+            for k in 0..6u32 {
+                let cur = cbase + 1 + k;
+                let next = cbase + 1 + (k + 1) % 6;
+                part.add_face(vec![cbase, cur, next], "Freckle");
+            }
+        }
+    }
+    let neck: Vec<u32> = (0..24).collect();
+    (part, anchors, neck)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
