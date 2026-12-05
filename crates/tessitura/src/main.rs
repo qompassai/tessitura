@@ -22,10 +22,11 @@ fn main() -> ExitCode {
         }
         Some("validate") => validate(&args[2..]),
         Some("validate-bab") => validate_bab(&args[2..]),
+        Some("bab-dump") => bab_dump(&args[2..]),
         Some("oracle-verify") => oracle_verify(&args[2..]),
         _ => {
             eprintln!(
-                "tessitura {} — usage: tessitura <validate|validate-bab|oracle-verify|version> …\n\
+                "tessitura {} — usage: tessitura <validate|validate-bab|bab-dump|oracle-verify|version> …\n\
                  (build, census, battery, derive-rig, springs land per tranche)",
                 tessitura_core::crate_version()
             );
@@ -143,6 +144,57 @@ fn validate_bab(args: &[String]) -> ExitCode {
                 eprintln!("REFUSED: spec defect at {e}");
             }
             ExitCode::FAILURE
+        }
+    }
+}
+
+/// tessitura bab-dump [--perturb] <out.bin>
+/// Build the neutral BaB body (the bab-spec/1 dialect's geometry,
+/// phase A1) and write the measurement dump of the absorption
+/// record §A1.0. `--perturb` builds from the planted-perturbation
+/// tables instead — the equivalence gate's positive control; its
+/// dump must FAIL the diff against the builder of record.
+fn bab_dump(args: &[String]) -> ExitCode {
+    let mut perturb = false;
+    let mut path: Option<&String> = None;
+    for arg in args {
+        match arg.as_str() {
+            "--perturb" => perturb = true,
+            other => {
+                if path.is_none() {
+                    path = Some(arg);
+                } else {
+                    eprintln!("unexpected argument: {other}");
+                    return ExitCode::from(2);
+                }
+            }
+        }
+    }
+    let Some(path) = path else {
+        eprintln!("usage: tessitura bab-dump [--perturb] <out.bin>");
+        return ExitCode::from(2);
+    };
+    let tables = if perturb {
+        tessitura_core::bab_geometry::BabTables::planted_perturbation()
+    } else {
+        tessitura_core::bab_geometry::BabTables::of_record()
+    };
+    let body = tessitura_core::bab_geometry::build_bab_body(&tables);
+    let bytes = tessitura_core::bab_geometry::dump_bytes(&body);
+    match std::fs::write(path, &bytes) {
+        Ok(()) => {
+            println!(
+                "bab dump{}: {} verts, {} faces, {} bytes -> {path}",
+                if perturb { " (perturbed)" } else { "" },
+                body.part.verts.len(),
+                body.part.faces.len(),
+                bytes.len()
+            );
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("cannot write {path}: {e}");
+            ExitCode::from(2)
         }
     }
 }
