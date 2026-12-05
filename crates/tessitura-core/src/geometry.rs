@@ -936,7 +936,7 @@ pub fn head_field(x: f64, y_rel: f64, z: f64, mouth_z: f64, eye_z: f64) -> f64 {
 // ---------------------------------------------------------------------------
 
 #[allow(clippy::excessive_precision)]
-const LASH_U_TABLE: [[f64; 3]; 22] = [
+pub const LASH_U_TABLE: [[f64; 3]; 22] = [
     [
         0.016577220184286846,
         -0.012890690987380514,
@@ -1164,7 +1164,7 @@ const LASH_D_TABLE: [[f64; 3]; 22] = [
 ];
 
 #[allow(clippy::excessive_precision)]
-const BROW_TABLE: [[f64; 3]; 18] = [
+pub const BROW_TABLE: [[f64; 3]; 18] = [
     [
         -0.021159793875881079,
         -0.012424303844540394,

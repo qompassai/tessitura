@@ -33,9 +33,10 @@ fn main() -> ExitCode {
         Some("fieldcheck-split") => fieldcheck_split(&args[2..]),
         Some("fieldcheck-report") => fieldcheck_report(&args[2..]),
         Some("fieldcheck-controls") => fieldcheck_controls(&args[2..]),
+        Some("fieldcheck-pilots") => fieldcheck_pilots(&args[2..]),
         _ => {
             eprintln!(
-                "tessitura {} — usage: tessitura <validate|validate-bab|validate-bab-head|bab-dump|bab-build|bab-spec|bab-landmarks|bab-seat|oracle-verify|fieldcheck-split|fieldcheck-report|fieldcheck-controls|version> …\n\
+                "tessitura {} — usage: tessitura <validate|validate-bab|validate-bab-head|bab-dump|bab-build|bab-spec|bab-landmarks|bab-seat|oracle-verify|fieldcheck-split|fieldcheck-report|fieldcheck-controls|fieldcheck-pilots|version> …\n\
                  (build, census, battery, derive-rig, springs land per tranche)",
                 tessitura_core::crate_version()
             );
@@ -971,6 +972,76 @@ fn fieldcheck_controls(args: &[String]) -> ExitCode {
     match std::fs::write(path, text) {
         Ok(()) => {
             println!("fieldcheck-controls -> {path}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("cannot write {path}: {e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// tessitura fieldcheck-pilots <manifest.json> <out.json>
+/// Per-channel field-check reports for the three R2a Lane B
+/// pilot laws (Fac_Ebr_Sad, Fac_Eye_Sad, Fac_Pupil_Heart pupil
+/// ring), each law's frozen coefficients carried in
+/// tessitura_core::pilot_laws. Only the pilot channel's own
+/// report is emitted per law, plus the fit-input enforcement
+/// read for that channel's training subset.
+fn fieldcheck_pilots(args: &[String]) -> ExitCode {
+    let (Some(manifest), Some(path)) = (args.first(), args.get(1)) else {
+        eprintln!("usage: tessitura fieldcheck-pilots <manifest.json> <out.json>");
+        return ExitCode::from(2);
+    };
+    let dumps = match tessitura_core::fieldcheck::load_foreign_dumps(manifest) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("fieldcheck-pilots: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let entries = tessitura_core::fieldcheck::adopted_entries();
+    let gated = tessitura_core::fieldcheck::gated_keys(&entries);
+    let gs = tessitura_core::fieldcheck::groups(&entries);
+    let laws: Vec<(Box<dyn Law>, &str)> = vec![
+        (Box::new(tessitura_core::pilot_laws::BrowSadLaw), "Fac_Ebr_Sad"),
+        (Box::new(tessitura_core::pilot_laws::EyeSadLaw), "Fac_Eye_Sad"),
+        (
+            Box::new(tessitura_core::pilot_laws::PupilHeartLaw),
+            "Fac_Pupil_Heart",
+        ),
+    ];
+    let mut pilots = Vec::new();
+    for (law, channel) in &laws {
+        let mut train = Vec::new();
+        for ((c, _), g) in &gs {
+            if c == channel {
+                let (t, _) = tessitura_core::fieldcheck::split_group(g);
+                train.extend(t);
+            }
+        }
+        let fit_input_training_accepted =
+            tessitura_core::fieldcheck::check_fit_input(&train, &gated).is_ok();
+        let reports = tessitura_core::fieldcheck::channel_reports(&**law, &dumps, &entries);
+        let report = reports
+            .into_iter()
+            .find(|r| r.channel == *channel)
+            .expect("pilot channel report");
+        pilots.push(serde_json::json!({
+            "channel": channel,
+            "fit_input_training_accepted": fit_input_training_accepted,
+            "training_entries": train.len(),
+            "report": report,
+        }));
+    }
+    let doc = serde_json::json!({
+        "format": "tessitura-fieldcheck-pilots/1",
+        "pilots": pilots,
+    });
+    let text = serde_json::to_string_pretty(&doc).expect("pilots serialise");
+    match std::fs::write(path, text) {
+        Ok(()) => {
+            println!("fieldcheck-pilots -> {path}");
             ExitCode::SUCCESS
         }
         Err(e) => {
