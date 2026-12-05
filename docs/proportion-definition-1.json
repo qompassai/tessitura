@@ -1,0 +1,1076 @@
+{
+  "census_pin": "102fdbabaac8ccb682e69a97737103ddfc96ceb7a6a1d03b24e2fbd3983893df",
+  "format": "proportion-definition/1",
+  "frame": {
+    "height_m": 1.8023,
+    "rule": "census reference frame (the reference body's own frame); the measure instrument frames each measured body by its own zmin/height, the landmark instrument's default mode",
+    "zmin_m": -0.002
+  },
+  "measures": [
+    {
+      "definition": {
+        "shape": "height"
+      },
+      "id": "height",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "shape": "bbox_width"
+      },
+      "id": "bbox_width",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "shape": "bbox_depth"
+      },
+      "id": "bbox_depth",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "ankle",
+        "shape": "band_width"
+      },
+      "id": "ankle_width",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "ankle",
+        "shape": "band_depth"
+      },
+      "id": "ankle_depth",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "calf",
+        "shape": "band_width"
+      },
+      "id": "calf_width",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "calf",
+        "shape": "band_depth"
+      },
+      "id": "calf_depth",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "knee",
+        "shape": "band_width"
+      },
+      "id": "knee_width",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "knee",
+        "shape": "band_depth"
+      },
+      "id": "knee_depth",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "midthigh",
+        "shape": "band_width"
+      },
+      "id": "midthigh_width",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "midthigh",
+        "shape": "band_depth"
+      },
+      "id": "midthigh_depth",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "hip",
+        "shape": "band_width"
+      },
+      "id": "hip_width",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "hip",
+        "shape": "band_depth"
+      },
+      "id": "hip_depth",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "waist",
+        "shape": "band_width"
+      },
+      "id": "waist_width",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "waist",
+        "shape": "band_depth"
+      },
+      "id": "waist_depth",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "underbust",
+        "shape": "band_width"
+      },
+      "id": "underbust_width",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "underbust",
+        "shape": "band_depth"
+      },
+      "id": "underbust_depth",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "bust",
+        "shape": "band_width"
+      },
+      "id": "bust_width",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "bust",
+        "shape": "band_depth"
+      },
+      "id": "bust_depth",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "shoulder",
+        "shape": "band_width"
+      },
+      "id": "shoulder_width",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "shoulder",
+        "shape": "band_depth"
+      },
+      "id": "shoulder_depth",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "neck",
+        "shape": "band_width"
+      },
+      "id": "neck_width",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "neck",
+        "shape": "band_depth"
+      },
+      "id": "neck_depth",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "calf",
+        "shape": "side_band_width",
+        "side": "L"
+      },
+      "id": "calf_L_width",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "calf",
+        "shape": "side_band_depth",
+        "side": "L"
+      },
+      "id": "calf_L_depth",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "calf",
+        "shape": "side_band_width",
+        "side": "R"
+      },
+      "id": "calf_R_width",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "calf",
+        "shape": "side_band_depth",
+        "side": "R"
+      },
+      "id": "calf_R_depth",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "knee",
+        "shape": "side_band_width",
+        "side": "L"
+      },
+      "id": "knee_L_width",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "knee",
+        "shape": "side_band_depth",
+        "side": "L"
+      },
+      "id": "knee_L_depth",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "knee",
+        "shape": "side_band_width",
+        "side": "R"
+      },
+      "id": "knee_R_width",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "knee",
+        "shape": "side_band_depth",
+        "side": "R"
+      },
+      "id": "knee_R_depth",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "midthigh",
+        "shape": "side_band_width",
+        "side": "L"
+      },
+      "id": "midthigh_L_width",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "midthigh",
+        "shape": "side_band_depth",
+        "side": "L"
+      },
+      "id": "midthigh_L_depth",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "midthigh",
+        "shape": "side_band_width",
+        "side": "R"
+      },
+      "id": "midthigh_R_width",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "midthigh",
+        "shape": "side_band_depth",
+        "side": "R"
+      },
+      "id": "midthigh_R_depth",
+      "kind": "distance"
+    },
+    {
+      "definition": {
+        "band": "neck",
+        "shape": "band_girth"
+      },
+      "id": "girth_neck",
+      "kind": "girth"
+    },
+    {
+      "definition": {
+        "band": "bust",
+        "shape": "band_girth"
+      },
+      "id": "girth_bust",
+      "kind": "girth"
+    },
+    {
+      "definition": {
+        "band": "underbust",
+        "shape": "band_girth"
+      },
+      "id": "girth_underbust",
+      "kind": "girth"
+    },
+    {
+      "definition": {
+        "band": "waist",
+        "shape": "band_girth"
+      },
+      "id": "girth_waist",
+      "kind": "girth"
+    },
+    {
+      "definition": {
+        "band": "hip",
+        "shape": "band_girth"
+      },
+      "id": "girth_hip",
+      "kind": "girth"
+    },
+    {
+      "definition": {
+        "band": "ankle",
+        "shape": "side_band_girth",
+        "side": "L"
+      },
+      "id": "girth_ankle_L",
+      "kind": "girth"
+    },
+    {
+      "definition": {
+        "band": "ankle",
+        "shape": "side_band_girth",
+        "side": "R"
+      },
+      "id": "girth_ankle_R",
+      "kind": "girth"
+    },
+    {
+      "definition": {
+        "band": "calf",
+        "shape": "side_band_girth",
+        "side": "L"
+      },
+      "id": "girth_calf_L",
+      "kind": "girth"
+    },
+    {
+      "definition": {
+        "band": "calf",
+        "shape": "side_band_girth",
+        "side": "R"
+      },
+      "id": "girth_calf_R",
+      "kind": "girth"
+    },
+    {
+      "definition": {
+        "band": "knee",
+        "shape": "side_band_girth",
+        "side": "L"
+      },
+      "id": "girth_knee_L",
+      "kind": "girth"
+    },
+    {
+      "definition": {
+        "band": "knee",
+        "shape": "side_band_girth",
+        "side": "R"
+      },
+      "id": "girth_knee_R",
+      "kind": "girth"
+    },
+    {
+      "definition": {
+        "band": "midthigh",
+        "shape": "side_band_girth",
+        "side": "L"
+      },
+      "id": "girth_thigh_L",
+      "kind": "girth"
+    },
+    {
+      "definition": {
+        "band": "midthigh",
+        "shape": "side_band_girth",
+        "side": "R"
+      },
+      "id": "girth_thigh_R",
+      "kind": "girth"
+    },
+    {
+      "definition": {
+        "shape": "arm_girth",
+        "side": "L",
+        "station": "upperarm"
+      },
+      "id": "girth_upperarm_L",
+      "kind": "girth"
+    },
+    {
+      "definition": {
+        "shape": "arm_girth",
+        "side": "R",
+        "station": "upperarm"
+      },
+      "id": "girth_upperarm_R",
+      "kind": "girth"
+    },
+    {
+      "definition": {
+        "shape": "arm_girth",
+        "side": "L",
+        "station": "forearm"
+      },
+      "id": "girth_forearm_L",
+      "kind": "girth"
+    },
+    {
+      "definition": {
+        "shape": "arm_girth",
+        "side": "R",
+        "station": "forearm"
+      },
+      "id": "girth_forearm_R",
+      "kind": "girth"
+    },
+    {
+      "definition": {
+        "shape": "arm_girth",
+        "side": "L",
+        "station": "wrist"
+      },
+      "id": "girth_wrist_L",
+      "kind": "girth"
+    },
+    {
+      "definition": {
+        "shape": "arm_girth",
+        "side": "R",
+        "station": "wrist"
+      },
+      "id": "girth_wrist_R",
+      "kind": "girth"
+    }
+  ],
+  "parameters": [
+    {
+      "amplitude_mm": 50.15,
+      "class": "medium-neutral",
+      "family": "mass",
+      "mblab_analogue": null,
+      "mh_measure": "measure-bust-circ",
+      "name": "FBMBodySize",
+      "signature": {
+        "kind": "lm",
+        "landmark": "bust_depth"
+      }
+    },
+    {
+      "amplitude_mm": 33.910000000000004,
+      "class": "medium-neutral",
+      "family": "mass",
+      "mblab_analogue": null,
+      "mh_measure": "measure-bust-circ",
+      "name": "FBMBodybuilderSize",
+      "signature": {
+        "kind": "lm",
+        "landmark": "bust_depth"
+      }
+    },
+    {
+      "amplitude_mm": -29.31,
+      "class": "medium-neutral",
+      "family": "mass",
+      "mblab_analogue": null,
+      "mh_measure": "measure-thigh-circ",
+      "name": "FBMEmaciated",
+      "signature": {
+        "kind": "lm",
+        "landmark": "midthigh_depth"
+      }
+    },
+    {
+      "amplitude_mm": 21.26,
+      "class": "medium-neutral",
+      "family": "mass",
+      "mblab_analogue": null,
+      "mh_measure": "measure-bust-circ",
+      "name": "FBMFitnessSize",
+      "signature": {
+        "kind": "lm",
+        "landmark": "bust_depth"
+      }
+    },
+    {
+      "amplitude_mm": 216.48999999999998,
+      "class": "medium-neutral",
+      "family": "mass",
+      "mblab_analogue": null,
+      "mh_measure": "measure-waist-circ",
+      "name": "FBMHeavy",
+      "signature": {
+        "kind": "lm",
+        "landmark": "waist_depth"
+      }
+    },
+    {
+      "amplitude_mm": -136.04,
+      "class": "medium-neutral",
+      "family": "length-scale",
+      "mblab_analogue": "Body_Size",
+      "mh_measure": null,
+      "name": "FBMHeight",
+      "signature": {
+        "kind": "lm",
+        "landmark": "height"
+      }
+    },
+    {
+      "amplitude_mm": 107.58,
+      "class": "medium-neutral",
+      "family": "mass",
+      "mblab_analogue": null,
+      "mh_measure": "measure-hips-circ",
+      "name": "FBMPearFigure",
+      "signature": {
+        "kind": "lm",
+        "landmark": "hip_depth"
+      }
+    },
+    {
+      "amplitude_mm": -24.6,
+      "class": "medium-neutral",
+      "family": "mass",
+      "mblab_analogue": null,
+      "mh_measure": "measure-thigh-circ",
+      "name": "FBMThin",
+      "signature": {
+        "kind": "lm",
+        "landmark": "midthigh_depth"
+      }
+    },
+    {
+      "amplitude_mm": 62.56,
+      "class": "medium-neutral",
+      "family": "mass",
+      "mblab_analogue": null,
+      "mh_measure": "measure-hips-circ",
+      "name": "FBMVoluptuous",
+      "signature": {
+        "kind": "lm",
+        "landmark": "hip_width"
+      }
+    },
+    {
+      "amplitude_mm": 21.86,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": null,
+      "mh_measure": "measure-bust-circ",
+      "name": "PBMBreastsCleavage",
+      "signature": {
+        "kind": "lm",
+        "landmark": "bust_depth"
+      }
+    },
+    {
+      "amplitude_mm": 23.029999999999998,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Torso_BreastMass-BreastScaleY",
+      "mh_measure": "measure-bust-circ",
+      "name": "PBMBreastsDiameter",
+      "signature": {
+        "kind": "lm",
+        "landmark": "bust_width"
+      }
+    },
+    {
+      "amplitude_mm": -15.08,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Torso_BreastMass-BreastScaleY",
+      "mh_measure": "measure-bust-circ",
+      "name": "PBMBreastsGone",
+      "signature": {
+        "kind": "lm",
+        "landmark": "bust_depth"
+      }
+    },
+    {
+      "amplitude_mm": 61.43,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Torso_BreastMass-BreastTone-Mass-Tone",
+      "mh_measure": "measure-bust-circ",
+      "name": "PBMBreastsHeavy",
+      "signature": {
+        "kind": "lm",
+        "landmark": "bust_width"
+      }
+    },
+    {
+      "amplitude_mm": 64.53,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Torso_BreastMass-BreastScaleY",
+      "mh_measure": "measure-bust-circ",
+      "name": "PBMBreastsSize",
+      "signature": {
+        "kind": "lm",
+        "landmark": "bust_width"
+      }
+    },
+    {
+      "amplitude_mm": -13.610000000000001,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Torso_BreastMass-BreastScaleY",
+      "mh_measure": "measure-bust-circ",
+      "name": "PBMBreastsSmall",
+      "signature": {
+        "kind": "lm",
+        "landmark": "bust_depth"
+      }
+    },
+    {
+      "amplitude_mm": 20.1,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": null,
+      "mh_measure": "measure-bust-circ",
+      "name": "PBMBreastsUnderCurve",
+      "signature": {
+        "kind": "lm",
+        "landmark": "bust_width"
+      }
+    },
+    {
+      "amplitude_mm": 11.42,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Legs_CalfGirth",
+      "mh_measure": "measure-calf-circ",
+      "name": "PBMCalvesSize",
+      "signature": {
+        "kind": "lm",
+        "landmark": "calf_L_width"
+      }
+    },
+    {
+      "amplitude_mm": 8.773959189582184,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": null,
+      "mh_measure": null,
+      "name": "PBMFeetArch",
+      "signature": {
+        "kind": "maxdisp"
+      }
+    },
+    {
+      "amplitude_mm": 19.040000000000003,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Feet_SizeZ",
+      "mh_measure": "measure-ankle-circ",
+      "name": "PBMFeetThickness",
+      "signature": {
+        "kind": "lm",
+        "landmark": "ankle_depth"
+      }
+    },
+    {
+      "amplitude_mm": 28.77,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Feet_SizeY",
+      "mh_measure": null,
+      "name": "PBMFootLengthL",
+      "signature": {
+        "kind": "lm",
+        "landmark": "bbox_depth"
+      }
+    },
+    {
+      "amplitude_mm": 28.77,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Feet_SizeY",
+      "mh_measure": null,
+      "name": "PBMFootLengthR",
+      "signature": {
+        "kind": "lm",
+        "landmark": "bbox_depth"
+      }
+    },
+    {
+      "amplitude_mm": 11.76558871503993,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Arms_ForearmSize",
+      "mh_measure": null,
+      "name": "PBMForearmsSize",
+      "signature": {
+        "kind": "maxdisp"
+      }
+    },
+    {
+      "amplitude_mm": 10.02,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Pelvis_SizeY",
+      "mh_measure": "measure-hips-circ",
+      "name": "PBMGlutesLowerDepth",
+      "signature": {
+        "kind": "lm",
+        "landmark": "hip_depth"
+      }
+    },
+    {
+      "amplitude_mm": 21.56,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Pelvis_GluteusSize",
+      "mh_measure": "measure-hips-circ",
+      "name": "PBMGlutesSize",
+      "signature": {
+        "kind": "lm",
+        "landmark": "hip_depth"
+      }
+    },
+    {
+      "amplitude_mm": 7.7,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Pelvis_SizeY",
+      "mh_measure": "measure-hips-circ",
+      "name": "PBMGlutesUpperDepth",
+      "signature": {
+        "kind": "lm",
+        "landmark": "hip_depth"
+      }
+    },
+    {
+      "amplitude_mm": 5.92,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Pelvis_SizeX",
+      "mh_measure": "measure-hips-circ",
+      "name": "PBMGlutesWidth",
+      "signature": {
+        "kind": "lm",
+        "landmark": "hip_depth"
+      }
+    },
+    {
+      "amplitude_mm": 2.568580712927287,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Hands_Mass-Tone",
+      "mh_measure": null,
+      "name": "PBMHandsThickness",
+      "signature": {
+        "kind": "maxdisp"
+      }
+    },
+    {
+      "amplitude_mm": 32.44,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Pelvis_SizeX",
+      "mh_measure": "measure-waist-circ",
+      "name": "PBMHipBoneSize",
+      "signature": {
+        "kind": "lm",
+        "landmark": "waist_width"
+      }
+    },
+    {
+      "amplitude_mm": 44.83,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Pelvis_Girth",
+      "mh_measure": "measure-hips-circ",
+      "name": "PBMHipSize",
+      "signature": {
+        "kind": "lm",
+        "landmark": "hip_width"
+      }
+    },
+    {
+      "amplitude_mm": 3.57,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Legs_KneeSize",
+      "mh_measure": "measure-knee-circ",
+      "name": "PBMKneeBonesSize",
+      "signature": {
+        "kind": "lm",
+        "landmark": "knee_width"
+      }
+    },
+    {
+      "amplitude_mm": 39.39,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Torso_Dorsi",
+      "mh_measure": "measure-bust-circ",
+      "name": "PBMLatsSize",
+      "signature": {
+        "kind": "lm",
+        "landmark": "bust_width"
+      }
+    },
+    {
+      "amplitude_mm": 190.0,
+      "class": "medium-neutral",
+      "family": "length-scale",
+      "mblab_analogue": "Legs_UpperlegLength",
+      "mh_measure": "measure-upperleg-height",
+      "name": "PBMLegsLength",
+      "signature": {
+        "kind": "lm",
+        "landmark": "height"
+      }
+    },
+    {
+      "amplitude_mm": 12.74,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Stomach_LocalFat",
+      "mh_measure": "measure-waist-circ",
+      "name": "PBMLoveHandles",
+      "signature": {
+        "kind": "lm",
+        "landmark": "waist_width"
+      }
+    },
+    {
+      "amplitude_mm": 18.35,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Neck_Size",
+      "mh_measure": "measure-neck-circ",
+      "name": "PBMNeckSize",
+      "signature": {
+        "kind": "lm",
+        "landmark": "neck_width"
+      }
+    },
+    {
+      "amplitude_mm": 112.79,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Stomach_Volume",
+      "mh_measure": "measure-waist-circ",
+      "name": "PBMPregnant",
+      "signature": {
+        "kind": "lm",
+        "landmark": "waist_depth"
+      }
+    },
+    {
+      "amplitude_mm": 34.05,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Chest_SizeX",
+      "mh_measure": "measure-underbust-circ",
+      "name": "PBMRibcageSize",
+      "signature": {
+        "kind": "lm",
+        "landmark": "underbust_width"
+      }
+    },
+    {
+      "amplitude_mm": 27.93,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Legs_LowerlegSize",
+      "mh_measure": "measure-calf-circ",
+      "name": "PBMShinsSize",
+      "signature": {
+        "kind": "lm",
+        "landmark": "calf_L_width"
+      }
+    },
+    {
+      "amplitude_mm": 32.00822358980564,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Shoulders_Size",
+      "mh_measure": "measure-shoulder-dist",
+      "name": "PBMShouldersSize",
+      "signature": {
+        "kind": "maxdisp"
+      }
+    },
+    {
+      "amplitude_mm": 22.78,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Chest_SizeY",
+      "mh_measure": "measure-bust-circ",
+      "name": "PBMSternumDepth",
+      "signature": {
+        "kind": "lm",
+        "landmark": "bust_depth"
+      }
+    },
+    {
+      "amplitude_mm": 18.83,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Stomach_Volume",
+      "mh_measure": "measure-waist-circ",
+      "name": "PBMStomachDepth",
+      "signature": {
+        "kind": "lm",
+        "landmark": "waist_depth"
+      }
+    },
+    {
+      "amplitude_mm": 25.28,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Legs_UpperlegSize",
+      "mh_measure": "measure-thigh-circ",
+      "name": "PBMThighsSize",
+      "signature": {
+        "kind": "lm",
+        "landmark": "midthigh_width"
+      }
+    },
+    {
+      "amplitude_mm": 63.14,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Neck_TrapeziousSize",
+      "mh_measure": "measure-neck-circ",
+      "name": "PBMTrapsSize",
+      "signature": {
+        "kind": "lm",
+        "landmark": "neck_width"
+      }
+    },
+    {
+      "amplitude_mm": 17.83297366744249,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Arms_UpperarmSize",
+      "mh_measure": "measure-upperarm-circ",
+      "name": "PBMUpperArmsSize",
+      "signature": {
+        "kind": "maxdisp"
+      }
+    },
+    {
+      "amplitude_mm": 40.56,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Waist_Size",
+      "mh_measure": "measure-waist-circ",
+      "name": "PBMWaistWidth",
+      "signature": {
+        "kind": "lm",
+        "landmark": "waist_width"
+      }
+    },
+    {
+      "amplitude_mm": 5.621284951497406,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Wrists_Size",
+      "mh_measure": "measure-wrist-circ",
+      "name": "PBMWristSize",
+      "signature": {
+        "kind": "maxdisp"
+      }
+    },
+    {
+      "amplitude_mm": 208.81,
+      "class": "medium-neutral",
+      "family": "length-scale",
+      "mblab_analogue": "Arms_UpperarmLength",
+      "mh_measure": "measure-upperarm-length",
+      "name": "SCLArmsLength",
+      "signature": {
+        "kind": "lm",
+        "landmark": "bbox_width"
+      }
+    },
+    {
+      "amplitude_mm": 49.26,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Chest_SizeY",
+      "mh_measure": "measure-bust-circ",
+      "name": "SCLChestDepth",
+      "signature": {
+        "kind": "lm",
+        "landmark": "bust_depth"
+      }
+    },
+    {
+      "amplitude_mm": 51.65,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Chest_SizeX",
+      "mh_measure": "measure-bust-circ",
+      "name": "SCLChestWidth",
+      "signature": {
+        "kind": "lm",
+        "landmark": "bust_width"
+      }
+    },
+    {
+      "amplitude_mm": 20.88,
+      "class": "medium-neutral",
+      "family": "length-scale",
+      "mblab_analogue": "Neck_Length",
+      "mh_measure": "measure-neck-height",
+      "name": "SCLNeckLength",
+      "signature": {
+        "kind": "lm",
+        "landmark": "height"
+      }
+    },
+    {
+      "amplitude_mm": 52.85,
+      "class": "medium-neutral",
+      "family": "regional",
+      "mblab_analogue": "Shoulders_SizeX",
+      "mh_measure": "measure-shoulder-dist",
+      "name": "SCLShldrsWidth",
+      "signature": {
+        "kind": "lm",
+        "landmark": "bbox_width"
+      }
+    },
+    {
+      "amplitude_mm": 71.08,
+      "class": "medium-neutral",
+      "family": "length-scale",
+      "mblab_analogue": "Torso_Length",
+      "mh_measure": "measure-napetowaist-dist",
+      "name": "SCLTorsoLength",
+      "signature": {
+        "kind": "lm",
+        "landmark": "height"
+      }
+    }
+  ],
+  "reference_height_m": 1.8023,
+  "units": "mm"
+}
