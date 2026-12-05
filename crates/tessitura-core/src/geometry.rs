@@ -85,6 +85,15 @@ pub fn z_scale(spec: &Value) -> f64 {
     spec.get("z_scale").and_then(Value::as_f64).unwrap_or(1.0)
 }
 
+/// The spec's radial scale. `scale_spec` leaves the scale factors
+/// themselves unscaled, so the template frame is recovered by
+/// dividing them out of the scaled spec.
+pub fn radial_scale(spec: &Value) -> f64 {
+    spec.get("radial_scale")
+        .and_then(Value::as_f64)
+        .unwrap_or(1.0)
+}
+
 /// One loft band between ring `r` (base a) and ring `r+1` (base b):
 /// triangles (a, b+1, b) and (a, a+1, b+1) with wraparound.
 fn band(part: &mut Part, a0: usize, b0: usize, n: usize, mat: &str) {
@@ -495,15 +504,16 @@ fn head_zone(ri: usize, k: usize) -> &'static str {
 }
 
 /// build_head_loft: the 18-section ellipse loft of the head (per-row
-/// ring counts), a cap centre at last-ring z + 0.010, per-ring
-/// Neck/Head weights, u = k/n, v = 0.1 * ring.
+/// ring counts), the stage-1 displacement field over its front, a cap
+/// centre at last-ring z + 0.010, per-ring Neck/Head weights,
+/// u = k/n, v = 0.1 * ring.
 ///
-/// The face2 displacement fields (nose, tip, bridge, lips, lids,
-/// cheeks, chin — pure-Y gaussian-family fields over the front of
-/// the loft) are NOT yet derived: the loft is the pure ellipse, and
-/// the measured residual against the dumps is median 0, p90 0.5 mm,
-/// worst 12.1 mm at the nose-tip vert. That field system is the
-/// named next derivation (see docs/T1-RECORD.md).
+/// The displacement field (see `head_field`) is evaluated in template
+/// space and written in absolute metres. Face construction reads the
+/// pure-ellipse geometry, not the displaced positions: equal-ring
+/// bands flip their diagonal by the shifted tetrahedron rule
+/// (docs/T1-RECORD.md), and the unequal first band is stitched by the
+/// polar-angle zipper.
 pub fn build_head_loft(spec: &Value) -> Part {
     let rows: Vec<[f64; 5]> = spec
         .get("head_sections")
@@ -523,8 +533,27 @@ pub fn build_head_loft(spec: &Value) -> Part {
                 .collect()
         })
         .unwrap_or_default();
+    let zs = z_scale(spec);
+    let rs = radial_scale(spec);
+    let face = spec.get("face").cloned().unwrap_or(Value::Null);
+    // Template-frame landmarks (the scaled spec carries them scaled
+    // by ZS); the constants are the template values of record for
+    // specs that omit the face block.
+    let mouth_z = face
+        .get("mouth_z")
+        .and_then(Value::as_f64)
+        .map(|v| v / zs)
+        .unwrap_or(1.514);
+    let eye_z = face
+        .get("eye_z")
+        .and_then(Value::as_f64)
+        .map(|v| v / zs)
+        .unwrap_or(1.578);
     let mut part = Part::new("head_loft");
     let mut bases: Vec<usize> = Vec::new();
+    // Pure-ellipse positions (scaled frame). The face rules below
+    // read this geometry, never the displaced positions.
+    let mut ellipse: Vec<[f64; 3]> = Vec::new();
     for (ri, row) in rows.iter().enumerate() {
         let (z, rx, ry, off) = (row[0], row[1], row[2], row[3]);
         let n = row[4] as usize;
@@ -545,27 +574,94 @@ pub fn build_head_loft(spec: &Value) -> Part {
         };
         for k in 0..n {
             let t = TAU * k as f64 / n as f64;
+            let ex = rx * t.cos();
+            let ey = ry * t.sin() + off;
+            ellipse.push([ex, ey, z]);
+            let dy = head_field(ex / rs, (ey - off) / rs, z / zs, mouth_z, eye_z);
             part.add_vert(
-                [rx * t.cos(), ry * t.sin() + off, z],
+                [ex, ey + dy, z],
                 head_zone(ri, k),
                 w.clone(),
                 [k as f64 / n as f64, 0.1 * ri as f64],
             );
         }
     }
-    // band 0 may join unequal rings: an angle zipper — emit one
-    // triangle per step, advancing the ring whose next vert angle
-    // is smaller (ties advance the second ring).
+    // Face material (measured): the band whose rings bracket
+    // mouth_z assigns "Lip" to any face carrying at least two
+    // LIP-zone verts; every other loft face is "Skin". (Sadie-b2's
+    // oracle faces follow this rule under the template zone windows;
+    // her own zone windows drift by two verts — the open zone-window
+    // item in docs/T1-RECORD.md.)
+    let mouth_z_scaled = mouth_z * zs;
+    let mouth_band = (0..rows.len() - 1)
+        .find(|&r| rows[r][0] < mouth_z_scaled && mouth_z_scaled < rows[r + 1][0]);
+    let face_mat = |part: &Part, r: usize, tri: [usize; 3]| -> &'static str {
+        if mouth_band == Some(r) && tri.iter().filter(|&&i| part.zones[i] == "LIP").count() >= 2 {
+            "Lip"
+        } else {
+            "Skin"
+        }
+    };
     for r in 0..rows.len() - 1 {
         let (a0, b0) = (bases[r], bases[r + 1]);
         let (na, nb) = (rows[r][4] as usize, rows[r + 1][4] as usize);
         if na == nb {
-            band(&mut part, a0, b0, na, "Skin");
+            // Diagonal rule (measured, docs/T1-RECORD.md): the quad's
+            // diagonal flips iff the signed tetrahedron volume
+            // ((a1-a) x (b-a)) . (b1-a) of the pure-ellipse quad is
+            // positive for this quad or the next.
+            let tet = |k: usize| -> f64 {
+                let a = ellipse[a0 + k];
+                let a1 = ellipse[a0 + (k + 1) % na];
+                let b = ellipse[b0 + k];
+                let b1 = ellipse[b0 + (k + 1) % na];
+                let u = [a1[0] - a[0], a1[1] - a[1], a1[2] - a[2]];
+                let v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+                let w = [b1[0] - a[0], b1[1] - a[1], b1[2] - a[2]];
+                (u[1] * v[2] - u[2] * v[1]) * w[0]
+                    + (u[2] * v[0] - u[0] * v[2]) * w[1]
+                    + (u[0] * v[1] - u[1] * v[0]) * w[2]
+            };
+            for k in 0..na {
+                let a = a0 + k;
+                let a1 = a0 + (k + 1) % na;
+                let b = b0 + k;
+                let b1 = b0 + (k + 1) % na;
+                if tet(k) > 0.0 || tet((k + 1) % na) > 0.0 {
+                    let m1 = face_mat(&part, r, [a, a1, b]);
+                    part.add_face(vec![a as u32, a1 as u32, b as u32], m1);
+                    let m2 = face_mat(&part, r, [a1, b1, b]);
+                    part.add_face(vec![a1 as u32, b1 as u32, b as u32], m2);
+                } else {
+                    let m1 = face_mat(&part, r, [a, b1, b]);
+                    part.add_face(vec![a as u32, b1 as u32, b as u32], m1);
+                    let m2 = face_mat(&part, r, [a, a1, b1]);
+                    part.add_face(vec![a as u32, a1 as u32, b1 as u32], m2);
+                }
+            }
         } else {
-            // Angle zipper: at each step emit one triangle and
-            // advance the ring whose next vert angle (in cycles) is
-            // smaller; ties advance the second ring. Indices wrap,
-            // so the seam closes by itself after na + nb steps.
+            // Polar-angle zipper: emit one triangle per step,
+            // advancing the ring whose next vert has the smaller
+            // polar angle about its section centre; exact ties
+            // (quadrant angles, where the polar angles coincide)
+            // advance the first ring.
+            let phis: [Vec<f64>; 2] = [
+                (0..na)
+                    .map(|k| {
+                        let v = ellipse[a0 + k];
+                        (v[1] - rows[r][3]).atan2(v[0]).rem_euclid(TAU)
+                    })
+                    .collect(),
+                (0..nb)
+                    .map(|k| {
+                        let v = ellipse[b0 + k];
+                        (v[1] - rows[r + 1][3]).atan2(v[0]).rem_euclid(TAU)
+                    })
+                    .collect(),
+            ];
+            let nxt = |ph: &Vec<f64>, idx: usize| -> f64 {
+                ph[(idx + 1) % ph.len()] + if idx + 1 == ph.len() { TAU } else { 0.0 }
+            };
             let (mut i, mut j) = (0usize, 0usize);
             while i < na || j < nb {
                 let advance_j = if j >= nb {
@@ -573,7 +669,7 @@ pub fn build_head_loft(spec: &Value) -> Part {
                 } else if i >= na {
                     true
                 } else {
-                    (j + 1) as f64 / nb as f64 <= (i + 1) as f64 / na as f64
+                    nxt(&phis[1], j) < nxt(&phis[0], i)
                 };
                 if advance_j {
                     part.add_face(
@@ -615,6 +711,159 @@ pub fn build_head_loft(spec: &Value) -> Part {
         );
     }
     part
+}
+
+// ---------- the head-loft displacement field (stage 1) ----------
+//
+// Derived by black-box probing of the reference builder (the
+// tessitura-t1 seat's probe corpus: cylinder grids, aspect and
+// spacing sweeps, landmark-shift probes). The field is a rank-5
+// separable system over the front of the loft, evaluated in TEMPLATE
+// space (scaled-spec coordinates divided by the spec's radial/z
+// scales) and written in absolute metres, unscaled: pure +Y, exactly
+// zero on the back half. Four components are exact closed forms — a
+// gaussian in the vert's polar angle about its section centre times
+// a gaussian in z. The fifth, the eye carve, is a measured
+// 11-gaussian surrogate in (x, y) under a gaussian in z: its true
+// profile has a compact curved support no gaussian sum reproduces
+// exactly (worst residual over the oracle dumps: 286 um at eight
+// verts of katya-b1; see docs/T1-RECORD.md).
+
+/// (amplitude, sigma_phi, z centre, sigma_z) of the chin component.
+/// Its z centre is an internal constant: the mouth_z shift probe
+/// moved only the lip component, so the chin does not follow it.
+const CHIN: (f64, f64, f64, f64) = (-0.0042, 0.26, 1.480, 0.006);
+/// (amplitude, sigma_phi, sigma_z) of the lip component; its z
+/// centre is the spec's mouth_z (it follows the mouth_z probe).
+const LIP: (f64, f64, f64) = (-0.0038, 0.30, 0.006);
+/// The nose system: two polar gaussians with internal-constant z
+/// centres (neither follows eye_z or mouth_z under probing).
+const NOSE1: (f64, f64, f64, f64) = (-0.0115, 0.17, 1.554, 0.0095);
+const NOSE2: (f64, f64, f64, f64) = (-0.0035, 0.13, 1.568, 0.010);
+/// Carve z width; its centre is the spec's eye_z (it follows the
+/// eye_z probe, and its (x, y) profile shifts with eye_x).
+const CARVE_SIGMA_Z: f64 = 0.014;
+
+/// (amplitude, centre x, centre y, sigma x, sigma y) of the carve's
+/// (x, y) profile: an 11-gaussian mixture fitted to the probed field
+/// (template metres; x enters as |x|). A measured surrogate, not a
+/// closed form.
+// The fitted surrogate's components partially cancel at the carve
+// peak; the full f64 digits are load-bearing, not decoration.
+#[allow(clippy::excessive_precision)]
+const CARVE_MIX: [(f64, f64, f64, f64, f64); 11] = [
+    (
+        0.0022675598910287106,
+        0.03162020549475332,
+        -0.078477339850822128,
+        0.010480511651244927,
+        0.030241702294185671,
+    ),
+    (
+        0.0020331898309547524,
+        0.01261561763444431,
+        -0.064961267377840914,
+        0.01058505800604192,
+        0.064250720925316224,
+    ),
+    (
+        0.00097287833339548466,
+        0.022609383958146656,
+        -0.089326106408898029,
+        0.0087376873018899705,
+        0.037558325940358045,
+    ),
+    (
+        0.0032786841529477942,
+        9.7901138435709928e-09,
+        -0.069070909110739639,
+        0.02136245040703847,
+        0.10319331090489575,
+    ),
+    (
+        0.001320641987005545,
+        0.026771530756355542,
+        -0.01763332050668695,
+        0.014154226724965888,
+        0.014350528531102972,
+    ),
+    (
+        0.00052326521000987567,
+        0.014138094814391291,
+        -0.0064457742117898006,
+        0.014998708674624444,
+        0.010022812956334861,
+    ),
+    (
+        0.0012683192041753244,
+        0.033641933872106684,
+        -0.038885101313276466,
+        0.012995238111962704,
+        0.017044260157687757,
+    ),
+    (
+        -0.0042898342190677216,
+        0.011772688835673452,
+        -1.1837646712836329e-07,
+        0.017318544776420839,
+        0.10113327787428093,
+    ),
+    (
+        0.00073218244286300642,
+        0.025248893117836679,
+        -0.036323987668914572,
+        0.010064198987658103,
+        0.022867412399509165,
+    ),
+    (
+        0.0012571485908860096,
+        0.040686875774615994,
+        -0.075020296117294785,
+        0.011980356548727266,
+        0.023711340204367912,
+    ),
+    (
+        -0.0014585094994824745,
+        0.0059270137367728806,
+        -0.092581446097842079,
+        0.016195833304655464,
+        0.040390968610868834,
+    ),
+];
+
+fn gauss(z: f64, centre: f64, sigma: f64) -> f64 {
+    let u = (z - centre) / sigma;
+    (-0.5 * u * u).exp()
+}
+
+fn carve_k(x: f64, y: f64) -> f64 {
+    if y >= 0.0 {
+        return 0.0;
+    }
+    let ax = x.abs();
+    let mut out = 0.0;
+    for (a, cx, cy, sx, sy) in CARVE_MIX {
+        let dx = (ax - cx) / sx;
+        let dy = (y - cy) / sy;
+        out += a * (-0.5 * (dx * dx + dy * dy)).exp();
+    }
+    out
+}
+
+/// The loft displacement (pure +Y, metres) at the template-frame
+/// point (x, y_rel, z), where y_rel is measured from the section
+/// centre. mouth_z / eye_z are the template-frame landmarks.
+fn head_field(x: f64, y_rel: f64, z: f64, mouth_z: f64, eye_z: f64) -> f64 {
+    let dphi = x.atan2(-y_rel);
+    let polar = |sigma: f64| {
+        let u = dphi / sigma;
+        (-0.5 * u * u).exp()
+    };
+    CHIN.0 * polar(CHIN.1) * gauss(z, CHIN.2, CHIN.3)
+        + LIP.0 * polar(LIP.1) * gauss(z, mouth_z, LIP.2)
+        + NOSE1.0 * polar(NOSE1.1) * gauss(z, NOSE1.2, NOSE1.3)
+        + NOSE2.0 * polar(NOSE2.1) * gauss(z, NOSE2.2, NOSE2.3)
+        + carve_k(x, y_rel) * gauss(z, eye_z, CARVE_SIGMA_Z)
 }
 
 #[cfg(test)]
@@ -700,6 +949,32 @@ mod tests {
             part.uv_hash(),
             "2d182d9de972f4a54d148c6a004a400d4c42bc08cbe9bced41bfea9a6a57e298"
         );
+    }
+
+    #[test]
+    #[allow(clippy::excessive_precision)]
+    fn head_field_matches_probe_anchors() {
+        // Anchor values from the stage-1 probe corpus (cylinder grid
+        // at the template landmarks): the chin peak, the nose peak
+        // profile point, the carve peak, the lip peak.
+        let cases = [
+            ((0.0, -0.0595, 1.480), -0.0042000004045131484),
+            ((0.0, -0.0595, 1.556), -0.012802515770470617),
+            ((0.0298, -0.0478, 1.578), 0.0031634570251534368),
+            ((0.0, -0.0595, 1.514), -0.0038016127620661201),
+            ((-0.02, -0.03, 1.568), 0.0016366794052373283),
+        ];
+        for ((x, y, z), want) in cases {
+            let got = head_field(x, y, z, 1.514, 1.578);
+            assert!(
+                (got - want).abs() < 1e-9,
+                "field({x}, {y}, {z}) = {got}, want {want}"
+            );
+        }
+        // The back half is exactly zero.
+        assert!(head_field(0.03, 0.04, 1.578, 1.514, 1.578).abs() < 1e-30);
+        assert_eq!(carve_k(0.03, 0.0), 0.0);
+        assert_eq!(carve_k(0.03, 0.04), 0.0);
     }
 
     #[test]
