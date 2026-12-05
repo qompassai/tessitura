@@ -156,6 +156,17 @@ fn angry_dz(ax: f64, z: f64, ez: f64) -> f64 {
     ANGRY_A + ANGRY_B * (-(gx * gx) - (gz * gz)).exp()
 }
 
+/// Position evaluation of the Fac_Eye_Angry law at one
+/// rest position under one spec's eye_z (the R2d
+/// build-path form; the harness foreign path delegates
+/// here).
+pub fn eye_angry_at(zone: &str, pos: [f64; 3], eye_z: f64) -> [f64; 3] {
+    if !UP_ZONES.contains(&zone) {
+        return [0.0; 3];
+    }
+    [0.0, 0.0, angry_dz(pos[0].abs(), pos[2], eye_z)]
+}
+
 /// The Fac_Eye_Angry law.
 pub struct EyeAngryLaw;
 
@@ -177,10 +188,10 @@ impl Law for EyeAngryLaw {
         spec: &DumpSpec,
         _t: f64,
     ) -> [f64; 3] {
-        if channel != "Fac_Eye_Angry" || !UP_ZONES.contains(&zone) {
+        if channel != "Fac_Eye_Angry" {
             return [0.0; 3];
         }
-        [0.0, 0.0, angry_dz(pos[0].abs(), pos[2], spec.eye_z)]
+        eye_angry_at(zone, pos, spec.eye_z)
     }
     fn describe(&self) -> String {
         format!(
@@ -234,6 +245,17 @@ fn open_delta(zone: &str, pos: [f64; 3], ex: f64, ez: f64) -> [f64; 3] {
     }
 }
 
+/// Position evaluation of the Fac_Eye_L_Open law at one
+/// rest position under one spec's eye centre (the R2d
+/// build-path form; the harness foreign path delegates
+/// here).
+pub fn eye_l_open_at(zone: &str, pos: [f64; 3], eye_x: f64, eye_z: f64) -> [f64; 3] {
+    if !zone.ends_with("_L") {
+        return [0.0; 3];
+    }
+    open_delta(zone, pos, eye_x, eye_z)
+}
+
 /// The Fac_Eye_L_Open law.
 pub struct EyeLOpenLaw;
 
@@ -255,10 +277,10 @@ impl Law for EyeLOpenLaw {
         spec: &DumpSpec,
         _t: f64,
     ) -> [f64; 3] {
-        if channel != "Fac_Eye_L_Open" || !zone.ends_with("_L") {
+        if channel != "Fac_Eye_L_Open" {
             return [0.0; 3];
         }
-        open_delta(zone, pos, spec.eye_x, spec.eye_z)
+        eye_l_open_at(zone, pos, spec.eye_x, spec.eye_z)
     }
     fn describe(&self) -> String {
         format!(
@@ -282,6 +304,18 @@ pub const LOWLID_WX: f64 = 0.020000000242909977;
 /// Frozen wf z-width of Fac_Eye_LowlidUp (metres).
 pub const LOWLID_WZ: f64 = 0.023999999361729786;
 
+/// Position evaluation of the Fac_Eye_LowlidUp law at
+/// one rest position under one spec's eye centre (the
+/// R2d build-path form; the harness foreign path
+/// delegates here).
+pub fn eye_lowlid_up_at(zone: &str, pos: [f64; 3], eye_x: f64, eye_z: f64) -> [f64; 3] {
+    if !DOWN_ZONES.contains(&zone) {
+        return [0.0; 3];
+    }
+    let w = wf(pos[0].abs(), pos[2], eye_x, eye_z, LOWLID_WX, LOWLID_WZ);
+    [0.0, 0.0, LOWLID_C * w]
+}
+
 /// The Fac_Eye_LowlidUp law.
 pub struct EyeLowlidUpLaw;
 
@@ -304,11 +338,10 @@ impl Law for EyeLowlidUpLaw {
         spec: &DumpSpec,
         _t: f64,
     ) -> [f64; 3] {
-        if channel != "Fac_Eye_LowlidUp" || !DOWN_ZONES.contains(&zone) {
+        if channel != "Fac_Eye_LowlidUp" {
             return [0.0; 3];
         }
-        let w = wf(pos[0].abs(), pos[2], spec.eye_x, spec.eye_z, LOWLID_WX, LOWLID_WZ);
-        [0.0, 0.0, LOWLID_C * w]
+        eye_lowlid_up_at(zone, pos, spec.eye_x, spec.eye_z)
     }
     fn describe(&self) -> String {
         format!(
@@ -403,6 +436,26 @@ fn wink_delta(zone: &str, pos: [f64; 3], ex: f64, ez: f64, dome: f64) -> [f64; 3
     }
 }
 
+/// Position evaluation of the Fac_Eye_L_Wink law at one
+/// rest position under one spec (the R2d build-path
+/// form; the harness foreign path delegates here). The
+/// dome depth is the spec's own:
+/// eyeball_centre_y - eyeball_r + WINK_OFF.
+pub fn eye_l_wink_at(
+    zone: &str,
+    pos: [f64; 3],
+    eye_x: f64,
+    eye_z: f64,
+    eyeball_centre_y: f64,
+    eyeball_r: f64,
+) -> [f64; 3] {
+    if !zone.ends_with("_L") {
+        return [0.0; 3];
+    }
+    let dome = eyeball_centre_y - eyeball_r + WINK_OFF;
+    wink_delta(zone, pos, eye_x, eye_z, dome)
+}
+
 /// The Fac_Eye_L_Wink law.
 pub struct EyeLWinkLaw;
 
@@ -430,11 +483,17 @@ impl Law for EyeLWinkLaw {
         spec: &DumpSpec,
         _t: f64,
     ) -> [f64; 3] {
-        if channel != "Fac_Eye_L_Wink" || !zone.ends_with("_L") {
+        if channel != "Fac_Eye_L_Wink" {
             return [0.0; 3];
         }
-        let dome = spec.eyeball_centre_y - spec.eyeball_r + WINK_OFF;
-        wink_delta(zone, pos, spec.eye_x, spec.eye_z, dome)
+        eye_l_wink_at(
+            zone,
+            pos,
+            spec.eye_x,
+            spec.eye_z,
+            spec.eyeball_centre_y,
+            spec.eyeball_r,
+        )
     }
     fn describe(&self) -> String {
         format!(

@@ -37,9 +37,10 @@ fn main() -> ExitCode {
         Some("fieldcheck-eye") => fieldcheck_eye(&args[2..]),
         Some("fieldcheck-mouth") => fieldcheck_mouth(&args[2..]),
         Some("fieldcheck-zones") => fieldcheck_zones(&args[2..]),
+        Some("fieldcheck-integrated") => fieldcheck_integrated(&args[2..]),
         _ => {
             eprintln!(
-                "tessitura {} — usage: tessitura <validate|validate-bab|validate-bab-head|bab-dump|bab-build|bab-spec|bab-landmarks|bab-seat|oracle-verify|fieldcheck-split|fieldcheck-report|fieldcheck-controls|fieldcheck-pilots|fieldcheck-eye|fieldcheck-mouth|fieldcheck-zones|version> …\n\
+                "tessitura {} — usage: tessitura <validate|validate-bab|validate-bab-head|bab-dump|bab-build|bab-spec|bab-landmarks|bab-seat|oracle-verify|fieldcheck-split|fieldcheck-report|fieldcheck-controls|fieldcheck-pilots|fieldcheck-eye|fieldcheck-mouth|fieldcheck-zones|fieldcheck-integrated|version> …\n\
                  (build, census, battery, derive-rig, springs land per tranche)",
                 tessitura_core::crate_version()
             );
@@ -669,7 +670,8 @@ fn cmd_t1_build(spec_path: &str, out_path: &str) {
     let head_loft = tessitura_core::geometry::build_head_loft(&scaled);
     let (head, anchors, _neck) = tessitura_core::geometry::build_head(&scaled);
     let body_for_morphs = tessitura_core::geometry::assemble_body(&scaled);
-    let morphs = tessitura_core::geometry::compute_morphs(&body_for_morphs, 289, &anchors);
+    let morphs =
+        tessitura_core::geometry::compute_morphs(&body_for_morphs, 289, &anchors, &scaled);
     let (arm_l, _, wrist_l) = tessitura_core::geometry::build_arm(&scaled, 1.0);
     let (arm_r, _, wrist_r) = tessitura_core::geometry::build_arm(&scaled, -1.0);
     let (hand_l, hand_chains_l, hand_tail_l) =
@@ -1257,6 +1259,255 @@ fn fieldcheck_mouth(args: &[String]) -> ExitCode {
         Ok(()) => {
             println!("fieldcheck-mouth -> {path}");
             ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("cannot write {path}: {e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// tessitura fieldcheck-integrated <spec.json> <out.json>
+/// The R2d integration gate: build the spec's body through
+/// the integrated build path (derived Class M laws in
+/// compute_morphs; the adopted tables are NOT read by the
+/// build) and gate the produced morphs three ways —
+/// (1) Layer-1 Class M: every adopted table entry (gate
+/// evidence, fieldcheck::adopted_entries) against the
+/// produced field at its (zone, ordinal) position, band
+/// max <= 0.5 mm / p95 <= 0.1 mm per channel;
+/// (2) the eight DERIVED-BY-RELATION channels re-verified
+/// mechanically on the produced fields (position mirrors,
+/// Close = Wink_L + Wink_R, HalfClose = Close / 2);
+/// (3) the six pure closed-form channels confirmed against
+/// their closed forms on the produced fields.
+fn fieldcheck_integrated(args: &[String]) -> ExitCode {
+    let (Some(spec_path), Some(path)) = (args.first(), args.get(1)) else {
+        eprintln!("usage: tessitura fieldcheck-integrated <spec.json> <out.json>");
+        return ExitCode::from(2);
+    };
+    let raw = std::fs::read_to_string(spec_path).expect("spec file");
+    let specv: serde_json::Value = serde_json::from_str(&raw).expect("spec json");
+    let scaled = tessitura_core::spec::scale_spec(&specv).expect("spec scales");
+    let body = tessitura_core::geometry::assemble_body(&scaled);
+    let (_head, anchors, _neck) = tessitura_core::geometry::build_head(&scaled);
+    let head_offset = 289usize;
+    let morphs = tessitura_core::geometry::compute_morphs(&body, head_offset, &anchors, &scaled);
+    let nv = body.verts.len();
+    // (zone, ordinal) per head vert, in head-local order
+    // (the compute_morphs convention).
+    let mut ordinal: Vec<u32> = Vec::new();
+    let mut counts: std::collections::HashMap<&str, u32> = std::collections::HashMap::new();
+    for i in head_offset..nv {
+        let z = body.zones[i].as_str();
+        let o = counts.entry(z).or_insert(0);
+        ordinal.push(*o);
+        *o += 1;
+    }
+    let ord = |gi: usize| ordinal[gi - head_offset];
+    let norm = |d: [f64; 3]| (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+    let stats = |mut errs: Vec<f64>| -> (usize, f64, f64) {
+        errs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let n = errs.len();
+        let max = errs.last().copied().unwrap_or(0.0);
+        let p95 = if n == 0 {
+            0.0
+        } else {
+            errs[(((n as f64) * 0.95).ceil() as usize).clamp(1, n) - 1]
+        };
+        (n, max * 1000.0, p95 * 1000.0)
+    };
+    // (1) Layer-1 over the adopted entries.
+    let entries = tessitura_core::fieldcheck::adopted_entries();
+    let mut by_channel: std::collections::BTreeMap<String, Vec<f64>> =
+        std::collections::BTreeMap::new();
+    for e in &entries {
+        let field = morphs.get(&e.channel).expect("channel present");
+        let mut found = None;
+        for gi in head_offset..nv {
+            if body.zones[gi] == e.zone && ord(gi) == e.ordinal {
+                found = Some(gi);
+                break;
+            }
+        }
+        let gi = found.expect("adopted (zone, ordinal) present in build");
+        let d = field[gi];
+        by_channel.entry(e.channel.clone()).or_default().push(norm([
+            d[0] - e.delta[0],
+            d[1] - e.delta[1],
+            d[2] - e.delta[2],
+        ]));
+    }
+    let mut layer1 = Vec::new();
+    let mut layer1_pass = true;
+    for (channel, errs) in &by_channel {
+        let (n, max_mm, p95_mm) = stats(errs.clone());
+        let pass = max_mm <= 0.5 && p95_mm <= 0.1;
+        layer1_pass &= pass;
+        layer1.push(serde_json::json!({
+            "channel": channel, "n": n, "max_mm": max_mm, "p95_mm": p95_mm,
+            "band_max_mm": 0.5, "band_p95_mm": 0.1, "pass": pass,
+        }));
+    }
+    // (2) Relations on the produced fields.
+    let key = |v: [f64; 3]| -> (i64, i64, i64) {
+        (
+            (v[0] * 1e6).round() as i64,
+            (v[1] * 1e6).round() as i64,
+            (v[2] * 1e6).round() as i64,
+        )
+    };
+    let mut by_pos: std::collections::HashMap<(i64, i64, i64), usize> =
+        std::collections::HashMap::new();
+    for (i, v) in body.verts.iter().enumerate() {
+        by_pos.insert(key(*v), i);
+    }
+    let mirror_of = |i: usize| -> usize {
+        let v = body.verts[i];
+        by_pos.get(&key([-v[0], v[1], v[2]])).copied().unwrap_or(i)
+    };
+    let mirror_dev = |src_name: &str, dst_name: &str| -> f64 {
+        let src = &morphs[src_name];
+        let dst = &morphs[dst_name];
+        let mut m = 0.0f64;
+        for (i, &d) in src.iter().enumerate() {
+            if d != [0.0; 3] {
+                let j = mirror_of(i);
+                let e = [-d[0], d[1], d[2]];
+                let got = dst[j];
+                m = m.max(norm([got[0] - e[0], got[1] - e[1], got[2] - e[2]]));
+            }
+        }
+        m * 1000.0
+    };
+    let mut relations = Vec::new();
+    let mut relations_pass = true;
+    for (l, r) in [
+        ("Fac_Eye_L_Wink", "Fac_Eye_R_Wink"),
+        ("Fac_Eye_L_Open", "Fac_Eye_R_Open"),
+        ("Fac_Mth_L_Up", "Fac_Mth_R_Up"),
+        ("Fac_Mth_L_Down", "Fac_Mth_R_Down"),
+        ("Fac_Mth_L_In", "Fac_Mth_R_In"),
+        ("Fac_Mth_L_Out", "Fac_Mth_R_Out"),
+    ] {
+        let dev = mirror_dev(l, r);
+        let pass = dev == 0.0;
+        relations_pass &= pass;
+        relations.push(serde_json::json!({
+            "relation": format!("{r} = position-mirror({l})"),
+            "max_dev_mm": dev, "pass": pass,
+        }));
+    }
+    {
+        let wl = &morphs["Fac_Eye_L_Wink"];
+        let wr = &morphs["Fac_Eye_R_Wink"];
+        let close = &morphs["Fac_Eye_Close"];
+        let half = &morphs["Fac_Eye_HalfClose"];
+        let mut dev_close = 0.0f64;
+        let mut dev_half = 0.0f64;
+        for i in 0..nv {
+            for c in 0..3 {
+                dev_close = dev_close.max((close[i][c] - (wl[i][c] + wr[i][c])).abs());
+                dev_half = dev_half.max((half[i][c] - close[i][c] * 0.5).abs());
+            }
+        }
+        let pass_c = dev_close == 0.0;
+        let pass_h = dev_half == 0.0;
+        relations_pass &= pass_c && pass_h;
+        relations.push(serde_json::json!({
+            "relation": "Fac_Eye_Close = Fac_Eye_L_Wink + Fac_Eye_R_Wink",
+            "max_dev_mm": dev_close * 1000.0, "pass": pass_c,
+        }));
+        relations.push(serde_json::json!({
+            "relation": "Fac_Eye_HalfClose = Fac_Eye_Close / 2",
+            "max_dev_mm": dev_half * 1000.0, "pass": pass_h,
+        }));
+    }
+    // (3) Closed-form channels confirmed on the produced fields.
+    let eye_group = ["EYE_I", "EYE_S", "HEART", "PUPIL"];
+    let brow = ["BROW_L", "BROW_R"];
+    let expect = |name: &str, f: &dyn Fn(&str, u32) -> [f64; 3]| -> f64 {
+        let field = &morphs[name];
+        let mut m = 0.0f64;
+        for gi in head_offset..nv {
+            let e = f(body.zones[gi].as_str(), ord(gi));
+            let got = field[gi];
+            m = m.max(norm([got[0] - e[0], got[1] - e[1], got[2] - e[2]]));
+        }
+        m * 1000.0
+    };
+    let mut closed = Vec::new();
+    let mut closed_pass = true;
+    for (name, dev) in [
+        (
+            "Fac_Eye_MidUp",
+            expect("Fac_Eye_MidUp", &|z, _| {
+                if eye_group.contains(&z) { [0.0, 0.0, 0.0034] } else { [0.0; 3] }
+            }),
+        ),
+        (
+            "Fac_Eye_MidDown",
+            expect("Fac_Eye_MidDown", &|z, _| {
+                if eye_group.contains(&z) { [0.0, 0.0, -0.0034] } else { [0.0; 3] }
+            }),
+        ),
+        (
+            "Fac_Ebr_Up",
+            expect("Fac_Ebr_Up", &|z, _| {
+                if brow.contains(&z) { [0.0, 0.0, 0.006] } else { [0.0; 3] }
+            }),
+        ),
+        (
+            "Fac_Ebr_Down",
+            expect("Fac_Ebr_Down", &|z, _| {
+                if brow.contains(&z) { [0.0, -0.0008, -0.0052] } else { [0.0; 3] }
+            }),
+        ),
+        (
+            "Fac_Ebr_Relax",
+            expect("Fac_Ebr_Relax", &|z, _| {
+                if brow.contains(&z) { [0.0, 0.0, 0.0018] } else { [0.0; 3] }
+            }),
+        ),
+        (
+            "Fac_Ebr_Angry",
+            expect("Fac_Ebr_Angry", &|z, o| {
+                if brow.contains(&z) {
+                    [0.0, 0.0, -0.0075 + (0.0097 / 8.0) * (o / 2) as f64]
+                } else {
+                    [0.0; 3]
+                }
+            }),
+        ),
+    ] {
+        let pass = dev == 0.0;
+        closed_pass &= pass;
+        closed.push(serde_json::json!({
+            "channel": name, "max_dev_mm": dev, "pass": pass,
+        }));
+    }
+    let doc = serde_json::json!({
+        "format": "tessitura-fieldcheck-integrated/1",
+        "spec": spec_path,
+        "pinned_class_label": tessitura_core::PINNED_CLASS_LABEL,
+        "channels_produced": morphs.len(),
+        "adopted_entries_compared": entries.len(),
+        "layer1": layer1,
+        "layer1_pass": layer1_pass,
+        "relations": relations,
+        "relations_pass": relations_pass,
+        "closed_form": closed,
+        "closed_form_pass": closed_pass,
+    });
+    let text = serde_json::to_string_pretty(&doc).expect("integrated serialise");
+    match std::fs::write(path, text) {
+        Ok(()) => {
+            println!("fieldcheck-integrated -> {path}");
+            if layer1_pass && relations_pass && closed_pass {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
         }
         Err(e) => {
             eprintln!("cannot write {path}: {e}");

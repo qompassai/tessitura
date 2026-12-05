@@ -81,6 +81,15 @@ pub const EBR_SAD_A: f64 = 0.008399999974372203;
 /// Frozen slope of the Fac_Ebr_Sad law (per metre of |x|).
 pub const EBR_SAD_B: f64 = -0.1999999988121453;
 
+/// Position evaluation of the Fac_Ebr_Sad law at one rest
+/// position (the R2d build-path form): dz affine in |x|,
+/// read directly off the position. The harness foreign
+/// path (eval_at) delegates here, so the gated law and the
+/// build-path law are one evaluation.
+pub fn brow_sad_at(pos: [f64; 3]) -> [f64; 3] {
+    [0.0, 0.0, EBR_SAD_A + EBR_SAD_B * pos[0].abs()]
+}
+
 /// The Fac_Ebr_Sad pilot law.
 pub struct BrowSadLaw;
 
@@ -110,7 +119,7 @@ impl Law for BrowSadLaw {
         if channel != "Fac_Ebr_Sad" || (zone != "BROW_L" && zone != "BROW_R") {
             return [0.0; 3];
         }
-        [0.0, 0.0, EBR_SAD_A + EBR_SAD_B * pos[0].abs()]
+        brow_sad_at(pos)
     }
     fn describe(&self) -> String {
         format!(
@@ -210,6 +219,18 @@ fn lash_u_pos(zone: &str, ord: u32) -> [f64; 2] {
     [(EYE_X + s[0] * RADIAL_SCALE).abs(), EYE_Z + s[2]]
 }
 
+/// Position evaluation of the Fac_Eye_Sad law at one rest
+/// position under one spec's eye_z (the R2d build-path
+/// form; the harness foreign path delegates here).
+pub fn eye_sad_at(zone: &str, pos: [f64; 3], eye_z: f64) -> [f64; 3] {
+    if !matches!(zone, "LID_U_L" | "LID_U_R" | "LASH_U_L" | "LASH_U_R") {
+        return [0.0; 3];
+    }
+    let gx = (pos[0].abs() - EYE_SAD_MU) / EYE_SAD_SIG;
+    let gz = (pos[2] - eye_z) / EYE_SAD_SIG;
+    [0.0, 0.0, EYE_SAD_A + EYE_SAD_B * (-(gx * gx) - (gz * gz)).exp()]
+}
+
 /// The Fac_Eye_Sad pilot law.
 pub struct EyeSadLaw;
 
@@ -262,9 +283,7 @@ impl Law for EyeSadLaw {
         {
             return [0.0; 3];
         }
-        let gx = (pos[0].abs() - EYE_SAD_MU) / EYE_SAD_SIG;
-        let gz = (pos[2] - spec.eye_z) / EYE_SAD_SIG;
-        [0.0, 0.0, EYE_SAD_A + EYE_SAD_B * (-(gx * gx) - (gz * gz)).exp()]
+        eye_sad_at(zone, pos, spec.eye_z)
     }
     fn describe(&self) -> String {
         format!(
@@ -302,6 +321,28 @@ pub const PUPIL_D0: f64 = -8.799821080174297e-05;
 /// pupil_r; measured on the heir-b2 build_head output as the
 /// centre-to-ring distance, 0.003686 m).
 pub const PUPIL_R: f64 = 0.0036859996616840363;
+
+/// Position evaluation of the Fac_Pupil_Heart pupil-ring
+/// law at one rest position (the R2d build-path form):
+/// polar coordinates about the fan centre of the vert's
+/// own eye (centre at (+/-eye_x, eye_z) in the (x, z)
+/// plane), the ring radius read from the position itself.
+/// The harness foreign path (eval_at) delegates here.
+pub fn pupil_heart_at(pos: [f64; 3], eye_x: f64, eye_z: f64) -> [f64; 3] {
+    let cx = if pos[0] >= 0.0 { eye_x } else { -eye_x };
+    let dx = pos[0] - cx;
+    let dz = pos[2] - eye_z;
+    let r = (dx * dx + dz * dz).sqrt();
+    if r == 0.0 {
+        return [0.0, PUPIL_D0, 0.0];
+    }
+    let (c, s) = (dx / r, dz / r);
+    [
+        r * (PUPIL_A1 * c + PUPIL_B1 * s),
+        PUPIL_D0,
+        r * (PUPIL_A2 * c + PUPIL_B2 * s),
+    ]
+}
 
 /// The Fac_Pupil_Heart pupil-ring pilot law. (The heart-ring
 /// half of the channel is already law — anchor − rest in
@@ -350,19 +391,7 @@ impl Law for PupilHeartLaw {
         if channel != "Fac_Pupil_Heart" || zone != "PUPIL" {
             return [0.0; 3];
         }
-        let cx = if pos[0] >= 0.0 { spec.eye_x } else { -spec.eye_x };
-        let dx = pos[0] - cx;
-        let dz = pos[2] - spec.eye_z;
-        let r = (dx * dx + dz * dz).sqrt();
-        if r == 0.0 {
-            return [0.0, PUPIL_D0, 0.0];
-        }
-        let (c, s) = (dx / r, dz / r);
-        [
-            r * (PUPIL_A1 * c + PUPIL_B1 * s),
-            PUPIL_D0,
-            r * (PUPIL_A2 * c + PUPIL_B2 * s),
-        ]
+        pupil_heart_at(pos, spec.eye_x, spec.eye_z)
     }
     fn describe(&self) -> String {
         format!(

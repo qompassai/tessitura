@@ -231,7 +231,7 @@ pub fn assemble_seated_s(spec: &HeadSpec, plant: SeatPlant, sampling: Sampling) 
         }
     }
 
-    let morphs = compute_morphs(&body, head_offset, &anchors);
+    let morphs = compute_morphs(&body, head_offset, &anchors, &frag);
     SeatAssembly {
         part: body,
         bones: merged_bone_table(spec),
@@ -1034,7 +1034,7 @@ pub fn seat_report_s(
         },
         "morphs": {
             "channels": morph_report.len(),
-            "transfer": "carried, not gated: the tabled deltas are heir-measured (morph_tables); on this head they are applied by (zone, ordinal) exactly as the factory path applies them, and face-state gating of the transfer is a named follow-on, not claimed here",
+            "transfer": "carried, not gated: the deltas are the factory path's derived Class M laws (R2d — position-evaluated under this head's own spec fragment; the adopted tables survive as gate evidence only and are not read), and face-state gating of the transfer is a named follow-on, not claimed here",
             "per_channel": morph_report
         }
     });

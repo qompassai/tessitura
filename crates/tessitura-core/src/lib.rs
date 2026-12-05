@@ -16,9 +16,10 @@ pub mod part;
 pub mod spec;
 
 /// Build-report label of the sampling-bound classes still pinned
-/// (DESIGN S9 risk 3, mechanised at R1 exit): Class W is derived in
-/// this configuration; Classes M and C remain pinned.
-pub const PINNED_CLASS_LABEL: &str = "Class W derived; Classes M and C pinned";
+/// (DESIGN S9 risk 3, mechanised at R1 exit): Classes W and M are
+/// derived in this configuration (M integrated at R2d); Class C
+/// remains pinned.
+pub const PINNED_CLASS_LABEL: &str = "Class W derived; Class M derived; Class C pinned";
 
 pub fn crate_version() -> &'static str {
     env!("CARGO_PKG_VERSION")

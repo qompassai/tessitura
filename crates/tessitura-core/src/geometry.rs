@@ -2108,20 +2108,26 @@ pub fn assemble_body(spec: &Value) -> Part {
 // ---------- stage 5: morphs (compute_morphs) ----------
 
 /// The 36 Fac_ morphs of the assembled body, as per-vertex deltas.
-/// Disposition per morph (T1 record, stage 5): the uniform morphs
-/// and the brow ramps are exact closed forms (bit-identical on all
-/// four dumps); Fac_Pupil_Heart's heart ring is anchor-driven
-/// (delta = anchor - rest, exact); the remaining fields are carried
-/// as measured tables keyed by (zone, ordinal within zone) from the
-/// heir dump -- they are position-derived in the reference builder
-/// (per-girl residuals are reported in the record), with the exact
+/// Disposition per morph (T1 record, stage 5; Class M integrated
+/// at R2d): the uniform morphs and the brow ramps are exact closed
+/// forms (bit-identical on all four dumps); Fac_Pupil_Heart's
+/// heart ring is anchor-driven (delta = anchor - rest, exact);
+/// every remaining field is a DERIVED law of record (R2a pilots,
+/// R2b eye family, R2c mouth family — frozen coefficients in
+/// pilot_laws / eye_laws / mouth_laws) evaluated at each vert's
+/// own rest position under the evaluating spec, with the exact
 /// algebraic relations used throughout: HalfClose = Close / 2,
 /// MidDown = -MidUp, Close = Wink_L + Wink_R, and every R morph is
-/// the mirror of its L morph.
+/// the mirror of its L morph. The adopted tables the laws were
+/// derived from survive only as gate evidence (morph_tables,
+/// consumed by the fieldcheck harness) — never as build input.
+/// `spec` is the scaled spec the body was built from; its face
+/// landmarks are read in the scaled frame of the body's verts.
 pub fn compute_morphs(
     body: &Part,
     head_offset: usize,
     anchors: &std::collections::BTreeMap<String, [f64; 3]>,
+    spec: &Value,
 ) -> std::collections::BTreeMap<String, Vec<[f64; 3]>> {
     let nv = body.verts.len();
     let zero = || vec![[0.0; 3]; nv];
@@ -2137,6 +2143,16 @@ pub fn compute_morphs(
         *o += 1;
     }
     let ord = |gi: usize| ordinal[gi - head_offset];
+    // The evaluating spec's face landmarks (scaled frame, the
+    // frame of the body's vertex positions; the defaults are
+    // the template values of record, as in build_head).
+    let face = spec.get("face").cloned().unwrap_or(Value::Null);
+    let fg = |k: &str, d: f64| face.get(k).and_then(Value::as_f64).unwrap_or(d);
+    let eye_x = fg("eye_x", 0.0325);
+    let eye_z = fg("eye_z", 1.578);
+    let mouth_z = fg("mouth_z", 1.514);
+    let eyeball_cy = fg("eyeball_centre_y", -0.0414);
+    let eyeball_r = fg("eyeball_r", 0.0128);
     // Position mirror map over the whole body (rounded to 1e-6).
     let key = |v: [f64; 3]| -> (i64, i64, i64) {
         (
@@ -2164,14 +2180,72 @@ pub fn compute_morphs(
         }
         dst
     };
-    // Tabled fields.
-    for (name, zone, o, delta) in crate::morph_tables::MORPH_TABLE {
-        let entry = out.entry(name.to_string()).or_insert_with(zero);
-        for (gi, slot) in entry.iter_mut().enumerate().skip(head_offset) {
-            if body.zones[gi] == *zone && ord(gi) == *o {
-                *slot = *delta;
-            }
+    // Derived Class M fields (R2d integration): each law is
+    // evaluated at every head vert's own rest position; a law
+    // is zero outside its own zones by its form, so no table
+    // lookup and no ordinal enters the evaluation.
+    let law_field = |f: &dyn Fn(&str, [f64; 3]) -> [f64; 3]| -> Vec<[f64; 3]> {
+        let mut v = zero();
+        for gi in head_offset..nv {
+            v[gi] = f(body.zones[gi].as_str(), body.verts[gi]);
         }
+        v
+    };
+    out.insert(
+        "Fac_Ebr_Sad".into(),
+        law_field(&|zone, pos| {
+            if zone == "BROW_L" || zone == "BROW_R" {
+                crate::pilot_laws::brow_sad_at(pos)
+            } else {
+                [0.0; 3]
+            }
+        }),
+    );
+    out.insert(
+        "Fac_Eye_Sad".into(),
+        law_field(&|zone, pos| crate::pilot_laws::eye_sad_at(zone, pos, eye_z)),
+    );
+    out.insert(
+        "Fac_Eye_Angry".into(),
+        law_field(&|zone, pos| crate::eye_laws::eye_angry_at(zone, pos, eye_z)),
+    );
+    out.insert(
+        "Fac_Eye_L_Open".into(),
+        law_field(&|zone, pos| crate::eye_laws::eye_l_open_at(zone, pos, eye_x, eye_z)),
+    );
+    out.insert(
+        "Fac_Eye_LowlidUp".into(),
+        law_field(&|zone, pos| {
+            crate::eye_laws::eye_lowlid_up_at(zone, pos, eye_x, eye_z)
+        }),
+    );
+    out.insert(
+        "Fac_Eye_L_Wink".into(),
+        law_field(&|zone, pos| {
+            crate::eye_laws::eye_l_wink_at(zone, pos, eye_x, eye_z, eyeball_cy, eyeball_r)
+        }),
+    );
+    for name in [
+        "Fac_Mth_Aa",
+        "Fac_Mth_Ee",
+        "Fac_Mth_Ii",
+        "Fac_Mth_Oo",
+        "Fac_Mth_Uu",
+        "Fac_Mth_Talk",
+        "Fac_Mth_Laugh",
+        "Fac_Mth_Shout",
+        "Fac_Mth_Open",
+        "Fac_Mth_Triangle",
+        "Fac_Mth_Smile",
+        "Fac_Mth_L_Up",
+        "Fac_Mth_L_Down",
+        "Fac_Mth_L_In",
+        "Fac_Mth_L_Out",
+    ] {
+        out.insert(
+            name.into(),
+            law_field(&|zone, pos| crate::mouth_laws::mouth_at(name, zone, pos, mouth_z)),
+        );
     }
     // Uniform morphs (absolute constants, all dumps identical).
     let uniform = |zones: &[&str], d: [f64; 3]| -> Vec<[f64; 3]> {
@@ -2210,7 +2284,7 @@ pub fn compute_morphs(
     }
     out.insert("Fac_Ebr_Angry".into(), angry);
     // Fac_Pupil_Heart: heart ring = anchor - rest (exact); pupil ring
-    // from the measured table.
+    // from the derived polar law (R2a pilot; R2d build path).
     let mut heart = zero();
     for (k, pos) in anchors {
         if let Ok(hl) = k.parse::<usize>() {
@@ -2221,11 +2295,9 @@ pub fn compute_morphs(
             }
         }
     }
-    for (zone, o, delta) in crate::morph_tables::PUPIL_HEART_TABLE {
-        for (gi, slot) in heart.iter_mut().enumerate().skip(head_offset) {
-            if body.zones[gi] == *zone && ord(gi) == *o {
-                *slot = *delta;
-            }
+    for (gi, slot) in heart.iter_mut().enumerate().skip(head_offset) {
+        if body.zones[gi] == "PUPIL" {
+            *slot = crate::pilot_laws::pupil_heart_at(body.verts[gi], eye_x, eye_z);
         }
     }
     out.insert("Fac_Pupil_Heart".into(), heart);

@@ -488,7 +488,38 @@ macro_rules! sparse_law {
         }
     };
 }
-sparse_law!(MthLUpLaw, "Fac_Mth_L_Up", L_UP, 1.0);sparse_law!(MthLDownLaw, "Fac_Mth_L_Down", L_DOWN, 1.0);sparse_law!(MthLInLaw, "Fac_Mth_L_In", L_IN, 1.0);sparse_law!(MthLOutLaw, "Fac_Mth_L_Out", L_OUT, 1.0);sparse_law!(MthRUpLaw, "Fac_Mth_R_Up", R_UP, -1.0);sparse_law!(MthRDownLaw, "Fac_Mth_R_Down", R_DOWN, -1.0);sparse_law!(MthRInLaw, "Fac_Mth_R_In", R_IN, -1.0);sparse_law!(MthROutLaw, "Fac_Mth_R_Out", R_OUT, -1.0);// Native mouth-zone rest positions (heir-b2 dump build_head
+sparse_law!(MthLUpLaw, "Fac_Mth_L_Up", L_UP, 1.0);sparse_law!(MthLDownLaw, "Fac_Mth_L_Down", L_DOWN, 1.0);sparse_law!(MthLInLaw, "Fac_Mth_L_In", L_IN, 1.0);sparse_law!(MthLOutLaw, "Fac_Mth_L_Out", L_OUT, 1.0);/// Position evaluation of the mouth family at one rest
+/// position (the R2d build-path form): dispatch on
+/// channel to the frozen coefficients — the eleven joint
+/// viseme/Smile channels through the shared family form
+/// under the evaluating spec's mouth_z, the four sparse
+/// L channels through the side-gated cf ramp (no spec
+/// input). The R sparse channels are not evaluated here:
+/// in the build path they are the position mirror of
+/// their L sources (DERIVED-BY-RELATION, R2c Lane 2 §4).
+/// Channels outside the family evaluate to zero.
+pub fn mouth_at(channel: &str, zone: &str, pos: [f64; 3], mouth_z: f64) -> [f64; 3] {
+    match channel {
+        "Fac_Mth_Aa" => mouth_delta(&AA, zone, pos, mouth_z),
+        "Fac_Mth_Ee" => mouth_delta(&EE, zone, pos, mouth_z),
+        "Fac_Mth_Ii" => mouth_delta(&II, zone, pos, mouth_z),
+        "Fac_Mth_Oo" => mouth_delta(&OO, zone, pos, mouth_z),
+        "Fac_Mth_Uu" => mouth_delta(&UU, zone, pos, mouth_z),
+        "Fac_Mth_Talk" => mouth_delta(&TALK, zone, pos, mouth_z),
+        "Fac_Mth_Laugh" => mouth_delta(&LAUGH, zone, pos, mouth_z),
+        "Fac_Mth_Shout" => mouth_delta(&SHOUT, zone, pos, mouth_z),
+        "Fac_Mth_Open" => mouth_delta(&OPEN, zone, pos, mouth_z),
+        "Fac_Mth_Triangle" => mouth_delta(&TRIANGLE, zone, pos, mouth_z),
+        "Fac_Mth_Smile" => mouth_delta(&SMILE, zone, pos, mouth_z),
+        "Fac_Mth_L_Up" => sparse_delta(&L_UP, zone, pos, 1.0),
+        "Fac_Mth_L_Down" => sparse_delta(&L_DOWN, zone, pos, 1.0),
+        "Fac_Mth_L_In" => sparse_delta(&L_IN, zone, pos, 1.0),
+        "Fac_Mth_L_Out" => sparse_delta(&L_OUT, zone, pos, 1.0),
+        _ => [0.0; 3],
+    }
+}
+
+sparse_law!(MthRUpLaw, "Fac_Mth_R_Up", R_UP, -1.0);sparse_law!(MthRDownLaw, "Fac_Mth_R_Down", R_DOWN, -1.0);sparse_law!(MthRInLaw, "Fac_Mth_R_In", R_IN, -1.0);sparse_law!(MthROutLaw, "Fac_Mth_R_Out", R_OUT, -1.0);// Native mouth-zone rest positions (heir-b2 dump build_head
 // output; rest-position data, not delta data).
 pub const LIP_POS3: [[f64; 3]; 8] = [
     [-0.020972965285182, -0.0475132130086422, 1.5049999952316284],
