@@ -32,7 +32,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-WT = Path("/home/phaedrus/.local/share/pax/bab-c12-20261204")
+WT = Path(__file__).resolve().parent.parent
 SEAT = Path("/home/phaedrus/.local/share/pax/buildabod-cleanroom-20261204")
 CENSUS = SEAT / "census" / "census_ref.json"
 MH = Path("/home/phaedrus/.local/share/pax/makehuman-eval-20261204/"
