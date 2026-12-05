@@ -23,10 +23,12 @@ fn main() -> ExitCode {
         Some("validate") => validate(&args[2..]),
         Some("validate-bab") => validate_bab(&args[2..]),
         Some("bab-dump") => bab_dump(&args[2..]),
+        Some("bab-build") => bab_build(&args[2..]),
+        Some("bab-landmarks") => bab_landmarks(&args[2..]),
         Some("oracle-verify") => oracle_verify(&args[2..]),
         _ => {
             eprintln!(
-                "tessitura {} — usage: tessitura <validate|validate-bab|bab-dump|oracle-verify|version> …\n\
+                "tessitura {} — usage: tessitura <validate|validate-bab|bab-dump|bab-build|bab-landmarks|oracle-verify|version> …\n\
                  (build, census, battery, derive-rig, springs land per tranche)",
                 tessitura_core::crate_version()
             );
@@ -197,6 +199,284 @@ fn bab_dump(args: &[String]) -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+/// tessitura bab-build --census <census.json> [--gains-out <gains.json>] <out.bin>
+/// tessitura bab-build --gains <gains.json> <out.bin>
+/// The full BaB build (absorption phase A2): geometry, weight
+/// fields, the 51 parameter rules, and calibration. The
+/// derive/apply split is the verb's own shape: `--census`
+/// derives gains from the pin-verified census of record;
+/// `--gains` applies frozen gains and never reads the census,
+/// so a body calibrated once at the cage rebuilds identically
+/// from its gains alone. Prints the content hash, gains, and
+/// calibration notes in the builder of record's report shape.
+fn bab_build(args: &[String]) -> ExitCode {
+    use tessitura_core::bab_params;
+    let mut census_path: Option<&String> = None;
+    let mut gains_path: Option<&String> = None;
+    let mut gains_out: Option<&String> = None;
+    let mut out_path: Option<&String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--census" => {
+                census_path = args.get(i + 1);
+                i += 2;
+            }
+            "--gains" => {
+                gains_path = args.get(i + 1);
+                i += 2;
+            }
+            "--gains-out" => {
+                gains_out = args.get(i + 1);
+                i += 2;
+            }
+            other => {
+                if out_path.is_none() {
+                    out_path = Some(&args[i]);
+                } else {
+                    eprintln!("unexpected argument: {other}");
+                    return ExitCode::from(2);
+                }
+                i += 1;
+            }
+        }
+    }
+    let Some(out_path) = out_path else {
+        eprintln!(
+            "usage: tessitura bab-build (--census <census.json> | --gains <gains.json>) [--gains-out <gains.json>] <out.bin>"
+        );
+        return ExitCode::from(2);
+    };
+    let build = match (census_path, gains_path) {
+        (Some(path), None) => {
+            let bytes = match std::fs::read(path) {
+                Ok(b) => b,
+                Err(e) => {
+                    eprintln!("cannot read census {path}: {e}");
+                    return ExitCode::from(2);
+                }
+            };
+            let targets = match bab_params::targets_from_census(&bytes) {
+                Ok(t) => t,
+                Err(e) => {
+                    eprintln!("bab-build refused: {e}");
+                    return ExitCode::FAILURE;
+                }
+            };
+            bab_params::build_with_derived(&targets)
+        }
+        (None, Some(path)) => {
+            let text = match std::fs::read_to_string(path) {
+                Ok(t) => t,
+                Err(e) => {
+                    eprintln!("cannot read gains {path}: {e}");
+                    return ExitCode::from(2);
+                }
+            };
+            let parsed: Result<serde_json::Value, _> = serde_json::from_str(&text);
+            let gains = match parsed {
+                Ok(serde_json::Value::Object(map)) => {
+                    let mut gains = std::collections::BTreeMap::new();
+                    for (k, v) in map {
+                        match v.as_f64() {
+                            Some(g) => {
+                                gains.insert(k, g);
+                            }
+                            None => {
+                                eprintln!("bab-build refused: gain for {k} is not a number");
+                                return ExitCode::FAILURE;
+                            }
+                        }
+                    }
+                    gains
+                }
+                Ok(_) => {
+                    eprintln!("bab-build refused: gains file is not a JSON object");
+                    return ExitCode::FAILURE;
+                }
+                Err(e) => {
+                    eprintln!("bab-build refused: gains file is not valid JSON: {e}");
+                    return ExitCode::FAILURE;
+                }
+            };
+            bab_params::build_with_gains(&gains)
+        }
+        _ => {
+            eprintln!("bab-build needs exactly one of --census or --gains");
+            return ExitCode::from(2);
+        }
+    };
+    let build = match build {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("bab-build refused: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if let Some(path) = gains_out {
+        let map: serde_json::Map<String, serde_json::Value> = build
+            .gains
+            .iter()
+            .map(|g| (g.name.to_string(), serde_json::json!(g.gain)))
+            .collect();
+        let text =
+            serde_json::to_string_pretty(&serde_json::Value::Object(map)).expect("gains serialise");
+        if let Err(e) = std::fs::write(path, text) {
+            eprintln!("cannot write gains {path}: {e}");
+            return ExitCode::from(2);
+        }
+    }
+    let bytes = bab_params::param_dump_bytes(&build);
+    match std::fs::write(out_path, &bytes) {
+        Ok(()) => {
+            let gains_json: serde_json::Map<String, serde_json::Value> = build
+                .gains
+                .iter()
+                .map(|g| {
+                    (
+                        g.name.to_string(),
+                        serde_json::json!((g.gain * 10000.0).round() / 10000.0),
+                    )
+                })
+                .collect();
+            let notes_json: serde_json::Map<String, serde_json::Value> = build
+                .gains
+                .iter()
+                .map(|g| (g.name.to_string(), serde_json::json!(g.note)))
+                .collect();
+            println!("RUST_BUILDER_HASH {}", bab_params::content_hash(&build));
+            println!(
+                "RUST_BUILDER_GAINS {}",
+                serde_json::Value::Object(gains_json)
+            );
+            println!(
+                "RUST_BUILDER_NOTES {}",
+                serde_json::Value::Object(notes_json)
+            );
+            println!(
+                "RUST_BUILDER_COUNTS verts={} faces={} params={}",
+                build.body.part.verts.len(),
+                build.body.part.faces.len(),
+                build.gains.len()
+            );
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("cannot write {out_path}: {e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// tessitura bab-landmarks <in.bin> <out.json>
+/// Measure a BABMEAS1 dump (basis f64 + named f32 deltas)
+/// with the Rust landmark instrument and write the report
+/// JSON: the basis landmark table and, per delta, the flat
+/// landmark deltas, max displacement, moved count, peak
+/// band + histogram, and amplitude band — the report the
+/// parity harness compares against the Python instrument's.
+fn bab_landmarks(args: &[String]) -> ExitCode {
+    use tessitura_core::bab_landmarks;
+    let (Some(in_path), Some(out_path)) = (args.first(), args.get(1)) else {
+        eprintln!("usage: tessitura bab-landmarks <in.bin> <out.json>");
+        return ExitCode::from(2);
+    };
+    let bytes = match std::fs::read(in_path) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("cannot read {in_path}: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let (basis, deltas) = match parse_meas_dump(&bytes) {
+        Ok(parsed) => parsed,
+        Err(e) => {
+            eprintln!("bab-landmarks refused: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let report = bab_landmarks::measure_dump(&basis, &deltas);
+    let text = serde_json::to_string_pretty(&report).expect("report serialises");
+    match std::fs::write(out_path, text) {
+        Ok(()) => {
+            println!(
+                "bab landmarks: {} verts, {} deltas -> {out_path}",
+                basis.len(),
+                deltas.len()
+            );
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("cannot write {out_path}: {e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// Parse a BABMEAS1 measurement dump: magic, u32 vert count,
+/// basis f64 triples, u32 delta count, then per delta a
+/// u16-length-prefixed name and f32 triples (read as f64,
+/// the parity gate's own cast). Truncated or oversized
+/// input is refused by name; all sizes are checked before
+/// any allocation is trusted.
+/// A parsed measurement dump: the basis plus one named
+/// delta per parameter.
+type MeasDump = (Vec<[f64; 3]>, Vec<(String, Vec<[f64; 3]>)>);
+
+fn parse_meas_dump(bytes: &[u8]) -> Result<MeasDump, String> {
+    fn take<'a>(bytes: &'a [u8], pos: &mut usize, len: usize) -> Result<&'a [u8], String> {
+        let end = pos
+            .checked_add(len)
+            .filter(|e| *e <= bytes.len())
+            .ok_or_else(|| "measurement dump is truncated".to_string())?;
+        let slice = &bytes[*pos..end];
+        *pos = end;
+        Ok(slice)
+    }
+    let mut pos = 0usize;
+    if take(bytes, &mut pos, 8)? != b"BABMEAS1" {
+        return Err("not a BABMEAS1 measurement dump".to_string());
+    }
+    let n = u32::from_le_bytes(take(bytes, &mut pos, 4)?.try_into().unwrap()) as usize;
+    if n == 0 || n > 1_000_000 {
+        return Err(format!("implausible vert count {n}"));
+    }
+    let raw = take(bytes, &mut pos, n * 24)?;
+    let mut basis = Vec::with_capacity(n);
+    for chunk in raw.as_chunks::<24>().0 {
+        basis.push([
+            f64::from_le_bytes(chunk[0..8].try_into().unwrap()),
+            f64::from_le_bytes(chunk[8..16].try_into().unwrap()),
+            f64::from_le_bytes(chunk[16..24].try_into().unwrap()),
+        ]);
+    }
+    let n_deltas = u32::from_le_bytes(take(bytes, &mut pos, 4)?.try_into().unwrap()) as usize;
+    if n_deltas > 512 {
+        return Err(format!("implausible delta count {n_deltas}"));
+    }
+    let mut deltas = Vec::with_capacity(n_deltas);
+    for _ in 0..n_deltas {
+        let name_len = u16::from_le_bytes(take(bytes, &mut pos, 2)?.try_into().unwrap()) as usize;
+        let name_bytes = take(bytes, &mut pos, name_len)?;
+        let name = String::from_utf8(name_bytes.to_vec())
+            .map_err(|_| "delta name is not UTF-8".to_string())?;
+        let raw = take(bytes, &mut pos, n * 12)?;
+        let mut delta = Vec::with_capacity(n);
+        for chunk in raw.as_chunks::<12>().0 {
+            delta.push([
+                f32::from_le_bytes(chunk[0..4].try_into().unwrap()) as f64,
+                f32::from_le_bytes(chunk[4..8].try_into().unwrap()) as f64,
+                f32::from_le_bytes(chunk[8..12].try_into().unwrap()) as f64,
+            ]);
+        }
+        deltas.push((name, delta));
+    }
+    if pos != bytes.len() {
+        return Err("measurement dump has trailing bytes".to_string());
+    }
+    Ok((basis, deltas))
 }
 
 /// tessitura oracle-verify <manifest.json> [--host <host>]
