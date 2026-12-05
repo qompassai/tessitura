@@ -679,6 +679,7 @@ fn cmd_t1_build(spec_path: &str, out_path: &str) {
         })
     };
     let out = serde_json::json!({
+        "pinned_class_label": tessitura_core::PINNED_CLASS_LABEL,
         "torso": dump(&torso), "pelvis": dump(&pelvis), "head_loft": dump(&head_loft),
         "arm_l": dump(&arm_l), "arm_r": dump(&arm_r),
         "hand_l": dump(&hand_l), "hand_r": dump(&hand_r),

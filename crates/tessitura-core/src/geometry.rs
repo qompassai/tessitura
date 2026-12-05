@@ -173,14 +173,67 @@ pub fn build_torso(spec: &Value) -> Part {
 
 // ---------- stage: pelvis + legs ----------
 
-// Pelvis rings 4..6 and leg rings use blend values that are constant in
-// raw (template) space to ~1e-6 across every spec of record; the table
-// carries the heir dump's full-precision values.
-const PELVIS_R4: (f64, f64) = (0.3761571176626256, 0.4791528805325288);
-const PELVIS_R5: f64 = 0.9999999999998149;
-const LEG_R1: (f64, f64) = (0.15624989941717343, 0.8437501005828265);
-const LEG_R5: (f64, f64) = (0.3855256497398753, 0.6144743502601246);
-const LEG_R10: (f64, f64) = (0.07407406303617725, 0.9259259369638227);
+// Class W pelvis/leg weight fields, DERIVED (R1 exit, 2026-12-05):
+// the generating laws recovered from the reference builders of record
+// (R1A-LAWS.json) replace the adopted per-ring constants in the build
+// path. The adopted constants survive only as gate evidence in the
+// test module below. Inputs are position z and the spec's z-scale
+// only - no ring ordinal, vertex ordinal, or zone population.
+pub const LEG_HIP_WINDOW: (f64, f64) = (0.80, 0.88);
+pub const LEG_KNEE_WINDOW: (f64, f64) = (0.42, 0.55);
+pub const LEG_ANKLE_WINDOW: (f64, f64) = (0.08, 0.17);
+pub const PELVIS_GATE_WINDOW: (f64, f64) = (0.80, 0.86);
+
+fn sstep(a: f64, b: f64, x: f64) -> f64 {
+    smoothstep((x - a) / (b - a))
+}
+
+/// The leg weight field w_leg(z): a cascade of three cubic-smoothstep
+/// windows (hip, knee, ankle). Entries <= 1e-4 are dropped, per the
+/// generating law. Bone order: Hips, UpLeg, Leg, Foot.
+pub fn leg_weights(z: f64, zs: f64, up: &str, lg: &str, ft: &str) -> Vec<(String, f64)> {
+    let f_hip = sstep(LEG_HIP_WINDOW.0 * zs, LEG_HIP_WINDOW.1 * zs, z);
+    let f_leg = sstep(LEG_KNEE_WINDOW.0 * zs, LEG_KNEE_WINDOW.1 * zs, z);
+    let f_foot = 1.0 - sstep(LEG_ANKLE_WINDOW.0 * zs, LEG_ANKLE_WINDOW.1 * zs, z);
+    let raw = [
+        ("mixamorig:Hips".to_string(), f_hip),
+        (up.to_string(), (1.0 - f_hip) * f_leg),
+        (lg.to_string(), (1.0 - f_hip) * (1.0 - f_leg) * (1.0 - f_foot)),
+        (ft.to_string(), (1.0 - f_hip) * (1.0 - f_leg) * f_foot),
+    ];
+    raw.into_iter().filter(|(_, v)| *v > 1e-4).collect()
+}
+
+/// The pelvis ring weight field: at and above the gate window's top
+/// edge, the torso cascade; below it, Hips takes the gate value f
+/// outright and every w_leg bone except Hips is scaled by (1 - f)
+/// (the pair is not a partition of unity, by construction of the
+/// generating law - reproduced as-is).
+pub fn pelvis_weights(z: f64, zs: f64, up: &str) -> Vec<(String, f64)> {
+    if z >= PELVIS_GATE_WINDOW.1 * zs {
+        return torso_weights(z, zs);
+    }
+    let f = sstep(PELVIS_GATE_WINDOW.0 * zs, PELVIS_GATE_WINDOW.1 * zs, z);
+    let mut out: Vec<(String, f64)> = Vec::new();
+    if f > 1e-4 {
+        out.push(("mixamorig:Hips".to_string(), f));
+    }
+    // w_leg's sided bones for this vertex's side: recover them from
+    // the caller's UpLeg name by rebuilding the sided triple.
+    let side = if up.contains("Left") { "Left" } else { "Right" };
+    let lg = format!("mixamorig:{side}Leg");
+    let ft = format!("mixamorig:{side}Foot");
+    for (bone, w) in leg_weights(z, zs, up, &lg, &ft) {
+        if bone == "mixamorig:Hips" {
+            continue;
+        }
+        let v = w * (1.0 - f);
+        if v > 1e-4 {
+            out.push((bone, v));
+        }
+    }
+    out
+}
 
 fn side_bone(side: f64, left: &str, right: &str) -> String {
     if side > 0.0 {
@@ -192,9 +245,9 @@ fn side_bone(side: f64, left: &str, right: &str) -> String {
 
 /// build_pelvis_legs: pelvis ellipse loft (7 x 24) with a top cap, then
 /// two leg tubes (13 x ring_segments) centred at (+/-hip_x, yoff, z),
-/// each closed by a toe cap centre. Pelvis rings 0..3 take the torso
-/// weight field; rings 4..6 and the leg rings take the measured blend
-/// table, sided by the sign of x.
+/// each closed by a toe cap centre. Pelvis and leg ring weights are
+/// the derived z-fields (`pelvis_weights` / `leg_weights`), sided by
+/// the sign of x.
 pub fn build_pelvis_legs(spec: &Value) -> Part {
     let secs = sections(spec, "pelvis_sections");
     let leg = spec.get("leg").cloned().unwrap_or(Value::Null);
@@ -222,19 +275,8 @@ pub fn build_pelvis_legs(spec: &Value) -> Part {
             let t = TAU * k as f64 / TORSO_RING as f64;
             let ex = rx * t.cos();
             let ey = ry * t.sin() + off;
-            let w: Vec<(String, f64)> = if ri <= 3 {
-                torso_weights(z, zs)
-            } else {
-                let up = side_bone(ex, "mixamorig:LeftUpLeg", "mixamorig:RightUpLeg");
-                match ri {
-                    4 => vec![
-                        ("mixamorig:Hips".to_string(), PELVIS_R4.0),
-                        (up, PELVIS_R4.1),
-                    ],
-                    5 => vec![(up, PELVIS_R5)],
-                    _ => vec![(up, 1.0)],
-                }
-            };
+            let up = side_bone(ex, "mixamorig:LeftUpLeg", "mixamorig:RightUpLeg");
+            let w: Vec<(String, f64)> = pelvis_weights(z, zs, &up);
             part.add_vert([ex, ey, z], "SKIN", w, [k as f64 / 24.0, 0.1 * ri as f64]);
         }
     }
@@ -259,18 +301,13 @@ pub fn build_pelvis_legs(spec: &Value) -> Part {
         let tb = side_bone(side, "mixamorig:LeftToeBase", "mixamorig:RightToeBase");
         for (ri, row) in leg_secs.iter().enumerate() {
             let (z, rx, ry, off) = (row[0], row[1], row[2], row[3]);
-            let w: Vec<(String, f64)> = match ri {
-                0 => vec![("mixamorig:Hips".to_string(), 1.0)],
-                1 => vec![
-                    ("mixamorig:Hips".to_string(), LEG_R1.0),
-                    (up.clone(), LEG_R1.1),
-                ],
-                2..=4 => vec![(up.clone(), 1.0)],
-                5 => vec![(up.clone(), LEG_R5.0), (lg.clone(), LEG_R5.1)],
-                6..=9 => vec![(lg.clone(), 1.0)],
-                10 => vec![(lg.clone(), LEG_R10.0), (ft.clone(), LEG_R10.1)],
-                11 => vec![(ft.clone(), 1.0)],
-                _ => vec![(ft.clone(), 0.4), (tb.clone(), 0.6)],
+            let w: Vec<(String, f64)> = if ri == leg_secs.len() - 1 {
+                // The toe ring: the builder's toe rule (Foot share
+                // split Foot 0.4 / ToeBase 0.6), a position rule of
+                // the generating builder, kept as construction.
+                vec![(ft.clone(), 0.4), (tb.clone(), 0.6)]
+            } else {
+                leg_weights(z, zs, &up, &lg, &ft)
             };
             for k in 0..ring_n {
                 let t = TAU * k as f64 / ring_n as f64;
@@ -473,16 +510,19 @@ pub fn build_arm(spec: &Value, sign: f64) -> (Part, Vec<usize>, [f64; 3]) {
 
 // ---------- stage: head loft ----------
 
-// Neck->Head blend per head ring (rings 0..4), full-precision values
-// from the dumps; identical for every 18-section spec of record.
-// Ring 0 emits an explicit zero Head entry; rings 5+ are Head alone.
-const HEAD_RING_HEAD_W: [f64; 5] = [
-    0.0,
-    0.006587008836961232,
-    0.19825156298104907,
-    0.5356879704405809,
-    0.9049775070354076,
-];
+// Neck->Head blend, DERIVED (R1 exit, 2026-12-05): the closed-form
+// z-law recovered in R1B-LAWS.json replaces the adopted per-ring
+// table in the build path. The adopted constants survive only as
+// gate evidence in the test module below. Sole input: the ring's
+// template-frame z. The law's clamped plateaus reproduce the old
+// ring-0 explicit pair (Neck 1.0 / Head 0.0) and the rings-5+
+// Head-alone form.
+pub const HEAD_W_A: f64 = 1.458;
+pub const HEAD_W_B: f64 = 1.500;
+
+pub fn head_ring_head_w(z_t: f64) -> f64 {
+    smoothstep((z_t - HEAD_W_A) / (HEAD_W_B - HEAD_W_A))
+}
 
 fn head_zone(ri: usize, k: usize) -> &'static str {
     // (ring, k) windows measured from the dumps (heir/katya agree;
@@ -558,19 +598,19 @@ pub fn build_head_loft(spec: &Value) -> Part {
         let (z, rx, ry, off) = (row[0], row[1], row[2], row[3]);
         let n = row[4] as usize;
         bases.push(part.verts.len());
-        let w: Vec<(String, f64)> = if ri == 0 {
+        let hw = head_ring_head_w(z / zs);
+        let w: Vec<(String, f64)> = if hw <= 0.0 {
             vec![
                 ("mixamorig:Neck".to_string(), 1.0),
                 ("mixamorig:Head".to_string(), 0.0),
             ]
-        } else if ri < 5 {
-            let hw = HEAD_RING_HEAD_W[ri];
+        } else if hw >= 1.0 {
+            vec![("mixamorig:Head".to_string(), 1.0)]
+        } else {
             vec![
                 ("mixamorig:Neck".to_string(), 1.0 - hw),
                 ("mixamorig:Head".to_string(), hw),
             ]
-        } else {
-            vec![("mixamorig:Head".to_string(), 1.0)]
         };
         for k in 0..n {
             let t = TAU * k as f64 / n as f64;
@@ -2477,6 +2517,51 @@ mod tests {
         assert!(head_field(0.03, 0.04, 1.578, 1.514, 1.578).abs() < 1e-30);
         assert_eq!(carve_k(0.03, 0.0), 0.0);
         assert_eq!(carve_k(0.03, 0.04), 0.0);
+    }
+
+
+    #[test]
+    #[allow(clippy::excessive_precision)]
+    fn class_w_laws_reproduce_adopted_constants() {
+        // GATE EVIDENCE ONLY (R1): the adopted Class W constants, kept
+        // here as the Layer-1 comparison anchor. No build-path code
+        // reads them. Band of record: max abs deviation <= 2e-6.
+        let band = 2e-6;
+        // LEG_R1 (z=0.82), LEG_R5 (z=0.475), LEG_R10 (z=0.095)
+        let leg_cases: [(f64, [(&str, f64); 2]); 3] = [
+            (0.82, [("mixamorig:Hips", 0.15624989941717343), ("mixamorig:LeftUpLeg", 0.8437501005828265)]),
+            (0.475, [("mixamorig:LeftUpLeg", 0.3855256497398753), ("mixamorig:LeftLeg", 0.6144743502601246)]),
+            (0.095, [("mixamorig:LeftLeg", 0.07407406303617725), ("mixamorig:LeftFoot", 0.9259259369638227)]),
+        ];
+        for (z, want) in leg_cases {
+            let got = leg_weights(z, 1.0, "mixamorig:LeftUpLeg", "mixamorig:LeftLeg", "mixamorig:LeftFoot");
+            assert_eq!(got.len(), 2, "leg z={z}");
+            for (bone, w) in want {
+                let g = got.iter().find(|(b, _)| b == bone).unwrap().1;
+                assert!((g - w).abs() <= band, "leg {bone} z={z}: {g} vs {w}");
+            }
+        }
+        // PELVIS_R4 (z=0.825), PELVIS_R5 (z=0.80)
+        let got = pelvis_weights(0.825, 1.0, "mixamorig:LeftUpLeg");
+        let hips = got.iter().find(|(b, _)| b == "mixamorig:Hips").unwrap().1;
+        let up = got.iter().find(|(b, _)| b == "mixamorig:LeftUpLeg").unwrap().1;
+        assert!((hips - 0.3761571176626256).abs() <= band, "pelvis r4 hips {hips}");
+        assert!((up - 0.4791528805325288).abs() <= band, "pelvis r4 upleg {up}");
+        let got = pelvis_weights(0.80, 1.0, "mixamorig:LeftUpLeg");
+        assert_eq!(got.len(), 1);
+        assert!((got[0].1 - 0.9999999999998149).abs() <= band, "pelvis r5 {}", got[0].1);
+        // HEAD_RING_HEAD_W at the template ring z's 1.452..1.492
+        let head_cases: [(f64, f64); 5] = [
+            (1.452, 0.0),
+            (1.46, 0.006587008836961232),
+            (1.47, 0.19825156298104907),
+            (1.48, 0.5356879704405809),
+            (1.492, 0.9049775070354076),
+        ];
+        for (z, want) in head_cases {
+            let g = head_ring_head_w(z);
+            assert!((g - want).abs() <= band, "head z={z}: {g} vs {want}");
+        }
     }
 
     #[test]
