@@ -169,6 +169,8 @@ fn cmd_t1_build(spec_path: &str, out_path: &str) {
     let pelvis = tessitura_core::geometry::build_pelvis_legs(&scaled);
     let head_loft = tessitura_core::geometry::build_head_loft(&scaled);
     let (head, anchors, _neck) = tessitura_core::geometry::build_head(&scaled);
+    let body_for_morphs = tessitura_core::geometry::assemble_body(&scaled);
+    let morphs = tessitura_core::geometry::compute_morphs(&body_for_morphs, 289, &anchors);
     let (arm_l, _, wrist_l) = tessitura_core::geometry::build_arm(&scaled, 1.0);
     let (arm_r, _, wrist_r) = tessitura_core::geometry::build_arm(&scaled, -1.0);
     let (hand_l, hand_chains_l, hand_tail_l) =
@@ -192,7 +194,8 @@ fn cmd_t1_build(spec_path: &str, out_path: &str) {
         "hand_chains_l": hand_chains_l, "hand_chains_r": hand_chains_r,
         "hand_tail_l": hand_tail_l, "hand_tail_r": hand_tail_r,
         "head": dump(&head), "anchors": anchors,
-        "body": dump(&tessitura_core::geometry::assemble_body(&scaled)),
+        "body": dump(&body_for_morphs),
+        "morphs": morphs,
     });
     std::fs::write(out_path, serde_json::to_string(&out).expect("json")).expect("write out");
     println!("wrote {out_path}");

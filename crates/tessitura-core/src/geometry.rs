@@ -2125,3 +2125,162 @@ pub fn assemble_body(spec: &Value) -> Part {
     bridge(&mut body, &ra, &rb, wrist_pos_r, "Skin", Some(&WRIST_R_SEQ));
     body
 }
+
+// ---------- stage 5: morphs (compute_morphs) ----------
+
+/// The 36 Fac_ morphs of the assembled body, as per-vertex deltas.
+/// Disposition per morph (T1 record, stage 5): the uniform morphs
+/// and the brow ramps are exact closed forms (bit-identical on all
+/// four dumps); Fac_Pupil_Heart's heart ring is anchor-driven
+/// (delta = anchor - rest, exact); the remaining fields are carried
+/// as measured tables keyed by (zone, ordinal within zone) from the
+/// heir dump -- they are position-derived in the reference builder
+/// (per-girl residuals are reported in the record), with the exact
+/// algebraic relations used throughout: HalfClose = Close / 2,
+/// MidDown = -MidUp, Close = Wink_L + Wink_R, and every R morph is
+/// the mirror of its L morph.
+pub fn compute_morphs(
+    body: &Part,
+    head_offset: usize,
+    anchors: &std::collections::BTreeMap<String, [f64; 3]>,
+) -> std::collections::BTreeMap<String, Vec<[f64; 3]>> {
+    let nv = body.verts.len();
+    let zero = || vec![[0.0; 3]; nv];
+    let mut out: std::collections::BTreeMap<String, Vec<[f64; 3]>> =
+        std::collections::BTreeMap::new();
+    // (zone, ordinal) per head vert, in head-local order.
+    let mut ordinal: Vec<u32> = Vec::new();
+    let mut counts: std::collections::HashMap<&str, u32> = std::collections::HashMap::new();
+    for i in head_offset..nv {
+        let z = body.zones[i].as_str();
+        let o = counts.entry(z).or_insert(0);
+        ordinal.push(*o);
+        *o += 1;
+    }
+    let ord = |gi: usize| ordinal[gi - head_offset];
+    // Position mirror map over the whole body (rounded to 1e-6).
+    let key = |v: [f64; 3]| -> (i64, i64, i64) {
+        (
+            (v[0] * 1e6).round() as i64,
+            (v[1] * 1e6).round() as i64,
+            (v[2] * 1e6).round() as i64,
+        )
+    };
+    let mut by_pos: std::collections::HashMap<(i64, i64, i64), usize> =
+        std::collections::HashMap::new();
+    for (i, v) in body.verts.iter().enumerate() {
+        by_pos.insert(key(*v), i);
+    }
+    let mirror_of = |i: usize| -> usize {
+        let v = body.verts[i];
+        by_pos.get(&key([-v[0], v[1], v[2]])).copied().unwrap_or(i)
+    };
+    let mirrored = |src: &Vec<[f64; 3]>| -> Vec<[f64; 3]> {
+        let mut dst = zero();
+        for i in 0..nv {
+            let d = src[i];
+            if d != [0.0; 3] {
+                let j = mirror_of(i);
+                dst[j] = [-d[0], d[1], d[2]];
+            }
+        }
+        dst
+    };
+    // Tabled fields.
+    for (name, zone, o, delta) in crate::morph_tables::MORPH_TABLE {
+        let entry = out.entry(name.to_string()).or_insert_with(zero);
+        for gi in head_offset..nv {
+            if body.zones[gi] == *zone && ord(gi) == *o {
+                entry[gi] = *delta;
+            }
+        }
+    }
+    // Uniform morphs (absolute constants, all dumps identical).
+    let uniform = |zones: &[&str], d: [f64; 3]| -> Vec<[f64; 3]> {
+        let mut v = zero();
+        for gi in head_offset..nv {
+            if zones.contains(&body.zones[gi].as_str()) {
+                v[gi] = d;
+            }
+        }
+        v
+    };
+    let eye_group = ["EYE_I", "EYE_S", "HEART", "PUPIL"];
+    out.insert(
+        "Fac_Eye_MidUp".into(),
+        uniform(&eye_group, [0.0, 0.0, 0.0034]),
+    );
+    out.insert(
+        "Fac_Eye_MidDown".into(),
+        uniform(&eye_group, [0.0, 0.0, -0.0034]),
+    );
+    let brow = ["BROW_L", "BROW_R"];
+    out.insert("Fac_Ebr_Up".into(), uniform(&brow, [0.0, 0.0, 0.006]));
+    out.insert(
+        "Fac_Ebr_Down".into(),
+        uniform(&brow, [0.0, -0.0008, -0.0052]),
+    );
+    out.insert("Fac_Ebr_Relax".into(), uniform(&brow, [0.0, 0.0, 0.0018]));
+    // Fac_Ebr_Angry: exact station ramp dz = -0.0075 + (0.0097/8) * j,
+    // j = station index within each brow (ordinal / 2).
+    let mut angry = zero();
+    for gi in head_offset..nv {
+        if brow.contains(&body.zones[gi].as_str()) {
+            let j = (ord(gi) / 2) as f64;
+            angry[gi] = [0.0, 0.0, -0.0075 + (0.0097 / 8.0) * j];
+        }
+    }
+    out.insert("Fac_Ebr_Angry".into(), angry);
+    // Fac_Pupil_Heart: heart ring = anchor - rest (exact); pupil ring
+    // from the measured table.
+    let mut heart = zero();
+    for (k, pos) in anchors {
+        if let Ok(hl) = k.parse::<usize>() {
+            let gi = head_offset + hl;
+            if gi < nv && body.zones[gi] == "HEART" {
+                let r = body.verts[gi];
+                heart[gi] = [pos[0] - r[0], pos[1] - r[1], pos[2] - r[2]];
+            }
+        }
+    }
+    for (zone, o, delta) in crate::morph_tables::PUPIL_HEART_TABLE {
+        for gi in head_offset..nv {
+            if body.zones[gi] == *zone && ord(gi) == *o {
+                heart[gi] = *delta;
+            }
+        }
+    }
+    out.insert("Fac_Pupil_Heart".into(), heart);
+    // Algebraic relations.
+    let wink_l = out.get("Fac_Eye_L_Wink").cloned().unwrap_or_else(zero);
+    let wink_r = mirrored(&wink_l);
+    out.insert("Fac_Eye_R_Wink".into(), wink_r.clone());
+    let mut close = zero();
+    for i in 0..nv {
+        for c in 0..3 {
+            close[i][c] = wink_l[i][c] + wink_r[i][c];
+        }
+    }
+    out.insert("Fac_Eye_Close".into(), close.clone());
+    let mut half = zero();
+    for i in 0..nv {
+        for c in 0..3 {
+            half[i][c] = close[i][c] * 0.5;
+        }
+    }
+    out.insert("Fac_Eye_HalfClose".into(), half);
+    let open_l = out.get("Fac_Eye_L_Open").cloned().unwrap_or_else(zero);
+    let open_r = mirrored(&open_l);
+    out.insert("Fac_Eye_R_Open".into(), open_r);
+    for (l, r) in [
+        ("Fac_Mth_L_Up", "Fac_Mth_R_Up"),
+        ("Fac_Mth_L_Down", "Fac_Mth_R_Down"),
+        ("Fac_Mth_L_In", "Fac_Mth_R_In"),
+        ("Fac_Mth_L_Out", "Fac_Mth_R_Out"),
+    ] {
+        let src = out.get(l).cloned().unwrap_or_else(zero);
+        let dst = mirrored(&src);
+        out.insert(r.into(), dst);
+    }
+    out
+}
