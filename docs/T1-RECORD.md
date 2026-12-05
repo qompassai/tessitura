@@ -406,3 +406,33 @@ end-to-end). Source: need-evidence sweep candidate 1,
 executes when T2 is commissioned; T1's remainder remains the
 order of record ahead of it. This amendment rides the same
 uncommitted state as the note it amends.
+
+## Landing amendment (2026-12-04, rule 13)
+
+The branch-state statements in this record are superseded by
+the A5 adoption landing (Owner ruling 2026-12-04 21:42 PT on
+`~/workspace/buildabod-cleanroom-20261204/ADOPTION-PACK.md`):
+
+- ~~"Stages 1–6 landed as local commits on `t1-remainder`"~~
+  as a terminal state, and the title's "(partial landing)" —
+  the t1-remainder stack landed on `main` in the pack's
+  verified order (t1-remainder → A0 → A1 → A2 → A3 → A4,
+  C12 merged at its A1 fork point). Main's tree at the
+  landing commit `58611c8` is byte-identical to the verified
+  A5 candidate (tree `28854b023045793047d8d085a3b81d83aa2d64bb`;
+  `git diff` candidate↔main empty), followed on main by the
+  landing fix `5de6d42` (G-D checker root derivation) and
+  the A6 retirement commits.
+- ~~"Appended uncommitted … its landing rides tessitura's
+  own next commit"~~ and ~~"This amendment rides the same
+  uncommitted state"~~ (the T7 transfer note above and its
+  amendment) — both were committed with the t1-remainder
+  stack and are landed on main by the same act.
+
+The post-landing battery on main reproduced the candidate
+numbers exactly (cargo test 89/89; oracle-verify factory
+17/17 + BaB 2/2; A2 parity 44 + the same 7; A4 density
+23/23; C12 G-D PASS from a separate clean checkout).
+Landing record of the whole act: ABSORPTION-ASSESSMENT.md
+§A6 in the BaB record tree. Stage 7 (hair/outfit census)
+remains census-only; T2 remains uncommissioned.
