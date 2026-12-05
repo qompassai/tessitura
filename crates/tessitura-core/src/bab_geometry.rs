@@ -720,6 +720,129 @@ pub fn build_neutral_body() -> BabBody {
     build_bab_body(&BabTables::of_record())
 }
 
+/// The neck cap centre's position in the standard build:
+/// the fan centre `build_loft` places over the last main
+/// ring. Named once, here, because the open variant finds
+/// the cap by it.
+pub const NECK_CAP_CENTRE: [f64; 3] = [0.0, -0.003, 1.618];
+
+/// The open-neck body (absorption phase A3): the standard
+/// build with the neck cap centre and its fan removed, so
+/// the main loft's last ring stands open for the head seat.
+/// The standard path is untouched — this variant is a pure
+/// post-pass over [`build_bab_body`]'s output, and the A1
+/// dump diff / A2 parity gates on the standard path are
+/// its regression proof.
+#[derive(Debug, Clone)]
+pub struct BabOpenBody {
+    /// The body without the cap centre or its fan faces;
+    /// indices are remapped, so this is a fresh `Part` (and
+    /// a fresh wall in the same order).
+    pub body: BabBody,
+    /// The open ring's vertex indices into `body`, in
+    /// polar-angle order about the ring centre
+    /// ([`crate::bab_head::SEAT_OFF`] on the seat plane):
+    /// the construction's own parameter order, recovered
+    /// structurally (the ring is star-shaped, so polar
+    /// order is construction order).
+    pub neck_ring: Vec<u32>,
+    /// The cap centre's index in the STANDARD build (the
+    /// vertex this variant removed).
+    pub cap_index: usize,
+}
+
+/// Build the open-neck variant of the body at the given
+/// tables. The cap centre is identified by its exact
+/// construction position ([`NECK_CAP_CENTRE`]); its fan
+/// faces are exactly the faces that reference it, and the
+/// ring is the fan's other vertices.
+pub fn build_bab_body_open(tables: &BabTables) -> BabOpenBody {
+    let full = build_bab_body(tables);
+    let cap = full
+        .part
+        .verts
+        .iter()
+        .position(|v| *v == NECK_CAP_CENTRE)
+        .expect("the standard build carries the neck cap centre");
+    let cap32 = cap as u32;
+    // The ring: the fan faces' other vertices, as a set,
+    // then placed in polar order about the ring centre.
+    let mut ring_set: Vec<u32> = Vec::new();
+    for face in &full.part.faces {
+        if face.indices.contains(&cap32) {
+            for &i in &face.indices {
+                if i != cap32 && !ring_set.contains(&i) {
+                    ring_set.push(i);
+                }
+            }
+        }
+    }
+    assert_eq!(
+        ring_set.len(),
+        bab_spec::MAIN_RING as usize,
+        "the neck fan spans the full main ring"
+    );
+    let mut ring = ring_set;
+    // Polar order in the bridge's own convention (angle in
+    // [0, 2π) about the ring centre, ascending): the order
+    // `geometry::bridge`'s zipper walks.
+    let bridge_angle = |p: [f64; 3]| -> f64 {
+        let a = (p[1] - crate::bab_head::SEAT_OFF).atan2(p[0]);
+        if a < 0.0 {
+            a + std::f64::consts::TAU
+        } else {
+            a
+        }
+    };
+    ring.sort_by(|&a, &b| {
+        let aa = bridge_angle(full.part.verts[a as usize]);
+        let ab = bridge_angle(full.part.verts[b as usize]);
+        aa.total_cmp(&ab)
+    });
+    // Remap: drop the cap vertex, shift later indices down.
+    let remap = |i: u32| -> u32 {
+        if (i as usize) < cap {
+            i
+        } else {
+            i - 1
+        }
+    };
+    let mut part = Part::new("body");
+    for (i, vert) in full.part.verts.iter().enumerate() {
+        if i == cap {
+            continue;
+        }
+        part.add_vert(
+            *vert,
+            &full.part.zones[i],
+            full.part.weights[i].clone(),
+            full.part.uvs[i],
+        );
+    }
+    for face in &full.part.faces {
+        if face.indices.contains(&cap32) {
+            continue;
+        }
+        part.add_face(
+            face.indices.iter().map(|&i| remap(i)).collect(),
+            &face.material,
+        );
+    }
+    let wall: Vec<[f64; 19]> = full
+        .wall
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != cap)
+        .map(|(_, w)| *w)
+        .collect();
+    let neck_ring: Vec<u32> = ring.iter().map(|&i| remap(i)).collect();
+    BabOpenBody {
+        body: BabBody { part, wall },
+        neck_ring,
+        cap_index: cap,
+    }
+}
+
 /// The dump's top-3 weight view of one vertex: the three
 /// largest influences by value (ties keep bone-table order —
 /// a stable sort), as (bone index, f32 value) pairs. This is
