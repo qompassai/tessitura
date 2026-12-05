@@ -134,8 +134,9 @@
    "role": "panel output of record (sadie)",
    "host": "primo",
    "path": "/home/phaedrus/.local/share/pax/fleet-rigs-batch2-20261201/sadie/out/sadie_panel.glb",
-   "sha256": "e0992305288b97ffe8934e39fe44b0363b7b3e83f15528746181ea4a5605878c",
-   "bytes": 4419868
+   "sha256": "7155f030dc44b2ee428ee9eb859cc8cd789f449b68b39c8ba151fbf630f92809",
+   "bytes": 5156192,
+   "correction": "2026-12-05 R1C (rule 13): prior pin e0992305.../4419868 superseded - the Y-1 conformance-corrections lane (primo ~/.local/share/pax/y1-conformance-corrections-20261205, construct_shift.py/blend_shift.py, 2026-12-05 03:43-03:44) appended Fac_Mth_Shift_{Up,Down,Left,Right} to this panel in place, backing the pinned original up byte-identically (sadie-backup/sadie_panel.glb sha256 = the prior pin). Verified: old BIN chunk is an exact prefix of the new BIN; targetNames 57 -> 61, none removed. New pin is that work's regenerated output."
   },
   {
    "oracle": "O6",
