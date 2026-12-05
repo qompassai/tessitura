@@ -2284,3 +2284,209 @@ pub fn compute_morphs(
     }
     out
 }
+
+// ---------- stage 6: bone table ----------
+
+type BoneRow = (String, [f64; 3], [f64; 3], Option<String>);
+
+fn prow(
+    rows: &mut Vec<BoneRow>,
+    name: String,
+    head: [f64; 3],
+    tail: [f64; 3],
+    parent: Option<String>,
+) {
+    rows.push((name, head, tail, parent));
+}
+
+/// The 54-row bone table. Joint sources (measured on the dumps):
+/// spine z's are template constants scaled by ZS; the clavicle adds
+/// 0.144 * RS to the spec shoulder; arm joints are the scaled spec
+/// points; the hand tail is the wrist plus a constant offset; finger
+/// bones run along the build_hand chains; leg joints use the spec
+/// hip_x and constant knee/ankle/foot/toe positions; eye bones sit
+/// at the scaled eye centres with a -0.0336 * RS tail offset.
+pub fn bone_table(
+    spec: &Value,
+    chains_l: &std::collections::BTreeMap<String, Vec<[f64; 3]>>,
+    chains_r: &std::collections::BTreeMap<String, Vec<[f64; 3]>>,
+) -> Vec<BoneRow> {
+    let zs = spec.get("z_scale").and_then(Value::as_f64).unwrap_or(1.0);
+    let rs = spec
+        .get("radial_scale")
+        .and_then(Value::as_f64)
+        .unwrap_or(1.0);
+    let face = spec.get("face").cloned().unwrap_or(Value::Null);
+    let fg = |k: &str, d: f64| face.get(k).and_then(Value::as_f64).unwrap_or(d);
+    let arm = spec.get("arm").cloned().unwrap_or(Value::Null);
+    let pt = |key: &str, sign: f64| -> [f64; 3] {
+        let a = arm.get(key).and_then(Value::as_array).expect("arm point");
+        [
+            sign * a[0].as_f64().unwrap_or(0.0),
+            a[1].as_f64().unwrap_or(0.0),
+            a[2].as_f64().unwrap_or(0.0),
+        ]
+    };
+    let hip_x = spec
+        .get("leg")
+        .and_then(|l| l.get("hip_x"))
+        .and_then(Value::as_f64)
+        .unwrap_or(0.088);
+    let m = |s: &str| format!("mixamorig:{s}");
+    let mut rows: Vec<BoneRow> = Vec::new();
+    let zc = |z: f64| [0.0, 0.0, z * zs];
+    prow(&mut rows, m("Hips"), zc(0.93), zc(1.005), None);
+    prow(&mut rows, m("Spine"), zc(1.005), zc(1.105), Some(m("Hips")));
+    prow(
+        &mut rows,
+        m("Spine1"),
+        zc(1.105),
+        zc(1.225),
+        Some(m("Spine")),
+    );
+    prow(
+        &mut rows,
+        m("Spine2"),
+        zc(1.225),
+        zc(1.415),
+        Some(m("Spine1")),
+    );
+    prow(&mut rows, m("Neck"), zc(1.435), zc(1.5), Some(m("Spine2")));
+    prow(&mut rows, m("Head"), zc(1.5), zc(1.68), Some(m("Neck")));
+    let eye = |sign: f64| -> [f64; 3] {
+        [
+            sign * fg("eye_x", 0.0325),
+            fg("eyeball_centre_y", -0.0414),
+            fg("eye_z", 1.578),
+        ]
+    };
+    fn arm_side(
+        rows: &mut Vec<BoneRow>,
+        sign: f64,
+        side_name: &str,
+        pt: &dyn Fn(&str, f64) -> [f64; 3],
+        rs: f64,
+        zs: f64,
+        chains: &std::collections::BTreeMap<String, Vec<[f64; 3]>>,
+    ) {
+        let m = |s: &str| format!("mixamorig:{s}");
+        let shoulder = pt("shoulder", sign);
+        let arm_head = [shoulder[0] + sign * 0.144 * rs, shoulder[1], shoulder[2]];
+        prow(
+            rows,
+            m(&format!("{side_name}Shoulder")),
+            shoulder,
+            arm_head,
+            Some(m("Spine2")),
+        );
+        let elbow = pt("elbow", sign);
+        let wrist = pt("wrist", sign);
+        prow(
+            rows,
+            m(&format!("{side_name}Arm")),
+            arm_head,
+            elbow,
+            Some(m(&format!("{side_name}Shoulder"))),
+        );
+        prow(
+            rows,
+            m(&format!("{side_name}ForeArm")),
+            elbow,
+            wrist,
+            Some(m(&format!("{side_name}Arm"))),
+        );
+        let hand_tail = [
+            wrist[0] + sign * 0.014 * rs,
+            wrist[1] + 0.004 * rs,
+            wrist[2] - 0.088 * zs,
+        ];
+        prow(
+            rows,
+            m(&format!("{side_name}Hand")),
+            wrist,
+            hand_tail,
+            Some(m(&format!("{side_name}ForeArm"))),
+        );
+        for (key, cap) in [
+            ("thumb", "Thumb"),
+            ("index", "Index"),
+            ("middle", "Middle"),
+            ("ring", "Ring"),
+            ("pinky", "Pinky"),
+        ] {
+            let ch = &chains[key];
+            for k in 0..3 {
+                let parent = if k == 0 {
+                    m(&format!("{side_name}Hand"))
+                } else {
+                    m(&format!("{side_name}Hand{cap}{k}"))
+                };
+                prow(
+                    rows,
+                    m(&format!("{side_name}Hand{cap}{}", k + 1)),
+                    ch[k],
+                    ch[k + 1],
+                    Some(parent),
+                );
+            }
+        }
+    }
+    fn leg_side(rows: &mut Vec<BoneRow>, sign: f64, side_name: &str, hip_x: f64, rs: f64, zs: f64) {
+        let m = |s: &str| format!("mixamorig:{s}");
+        // hip_x arrives already RS-scaled in the scaled spec.
+        let hip = [sign * hip_x, 0.0, 0.885 * zs];
+        let knee = [sign * 0.096 * rs, 0.0, 0.475 * zs];
+        let ankle = [sign * 0.1 * rs, 0.004 * rs, 0.095 * zs];
+        let foot_t = [sign * 0.1 * rs, -0.055 * rs, 0.04 * zs];
+        let toe_t = [sign * 0.1 * rs, -0.155 * rs, 0.028 * zs];
+        prow(
+            rows,
+            m(&format!("{side_name}UpLeg")),
+            hip,
+            knee,
+            Some(m("Hips")),
+        );
+        prow(
+            rows,
+            m(&format!("{side_name}Leg")),
+            knee,
+            ankle,
+            Some(m(&format!("{side_name}UpLeg"))),
+        );
+        prow(
+            rows,
+            m(&format!("{side_name}Foot")),
+            ankle,
+            foot_t,
+            Some(m(&format!("{side_name}Leg"))),
+        );
+        prow(
+            rows,
+            m(&format!("{side_name}ToeBase")),
+            foot_t,
+            toe_t,
+            Some(m(&format!("{side_name}Foot"))),
+        );
+    }
+    let e = eye(1.0);
+    prow(
+        &mut rows,
+        m("LeftEye"),
+        e,
+        [e[0], e[1] - 0.0336 * rs, e[2]],
+        Some(m("Head")),
+    );
+    arm_side(&mut rows, 1.0, "Left", &pt, rs, zs, chains_l);
+    leg_side(&mut rows, 1.0, "Left", hip_x, rs, zs);
+    let e = eye(-1.0);
+    prow(
+        &mut rows,
+        m("RightEye"),
+        e,
+        [e[0], e[1] - 0.0336 * rs, e[2]],
+        Some(m("Head")),
+    );
+    arm_side(&mut rows, -1.0, "Right", &pt, rs, zs, chains_r);
+    leg_side(&mut rows, -1.0, "Right", hip_x, rs, zs);
+    rows
+}

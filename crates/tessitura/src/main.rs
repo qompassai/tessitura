@@ -196,6 +196,7 @@ fn cmd_t1_build(spec_path: &str, out_path: &str) {
         "head": dump(&head), "anchors": anchors,
         "body": dump(&body_for_morphs),
         "morphs": morphs,
+        "bones": tessitura_core::geometry::bone_table(&scaled, &hand_chains_l, &hand_chains_r),
     });
     std::fs::write(out_path, serde_json::to_string(&out).expect("json")).expect("write out");
     println!("wrote {out_path}");
