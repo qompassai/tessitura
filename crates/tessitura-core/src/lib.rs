@@ -26,6 +26,7 @@ pub fn crate_version() -> &'static str {
 pub mod fieldcheck;
 pub mod geometry;
 pub mod pilot_laws;
+pub mod eye_laws;
 pub mod morph_tables;
 
 pub mod bab_measure;

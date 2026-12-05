@@ -248,6 +248,9 @@ pub struct DumpSpec {
     pub mouth_z: f64,
     pub brow_z: f64,
     pub eyeball_centre_y: f64,
+    /// Eyeball radius (spec_scaled face), for the Wink
+    /// law's dome depth at foreign positions (R2b Lane 2).
+    pub eyeball_r: f64,
     pub pupil_r: f64,
     pub radial_scale: f64,
     pub z_scale: f64,
@@ -700,6 +703,7 @@ pub fn load_dump(path: &str, name: &str) -> Result<DumpField, String> {
         mouth_z: fg("mouth_z"),
         brow_z: fg("brow_z"),
         eyeball_centre_y: fg("eyeball_centre_y"),
+        eyeball_r: fg("eyeball_r"),
         pupil_r: fg("pupil_r"),
         radial_scale: ss
             .get("radial_scale")

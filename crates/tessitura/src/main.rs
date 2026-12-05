@@ -34,10 +34,11 @@ fn main() -> ExitCode {
         Some("fieldcheck-report") => fieldcheck_report(&args[2..]),
         Some("fieldcheck-controls") => fieldcheck_controls(&args[2..]),
         Some("fieldcheck-pilots") => fieldcheck_pilots(&args[2..]),
+        Some("fieldcheck-eye") => fieldcheck_eye(&args[2..]),
         Some("fieldcheck-zones") => fieldcheck_zones(&args[2..]),
         _ => {
             eprintln!(
-                "tessitura {} — usage: tessitura <validate|validate-bab|validate-bab-head|bab-dump|bab-build|bab-spec|bab-landmarks|bab-seat|oracle-verify|fieldcheck-split|fieldcheck-report|fieldcheck-controls|fieldcheck-pilots|fieldcheck-zones|version> …\n\
+                "tessitura {} — usage: tessitura <validate|validate-bab|validate-bab-head|bab-dump|bab-build|bab-spec|bab-landmarks|bab-seat|oracle-verify|fieldcheck-split|fieldcheck-report|fieldcheck-controls|fieldcheck-pilots|fieldcheck-eye|fieldcheck-zones|version> …\n\
                  (build, census, battery, derive-rig, springs land per tranche)",
                 tessitura_core::crate_version()
             );
@@ -1079,6 +1080,78 @@ fn fieldcheck_pilots(args: &[String]) -> ExitCode {
     match std::fs::write(path, text) {
         Ok(()) => {
             println!("fieldcheck-pilots -> {path}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("cannot write {path}: {e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// tessitura fieldcheck-eye <manifest.json> <out.json>
+/// Per-channel field-check reports for the four R2b Lane 2
+/// eye-family laws (Fac_Eye_Angry, Fac_Eye_L_Open,
+/// Fac_Eye_LowlidUp, Fac_Eye_L_Wink), each law's frozen
+/// coefficients carried in tessitura_core::eye_laws. Only
+/// each channel's own report is emitted per law, plus the
+/// fit-input enforcement read for that channel's training
+/// subset (the fieldcheck-pilots shape).
+fn fieldcheck_eye(args: &[String]) -> ExitCode {
+    let (Some(manifest), Some(path)) = (args.first(), args.get(1)) else {
+        eprintln!("usage: tessitura fieldcheck-eye <manifest.json> <out.json>");
+        return ExitCode::from(2);
+    };
+    let dumps = match tessitura_core::fieldcheck::load_foreign_dumps(manifest) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("fieldcheck-eye: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let entries = tessitura_core::fieldcheck::adopted_entries();
+    let gated = tessitura_core::fieldcheck::gated_keys(&entries);
+    let gs = tessitura_core::fieldcheck::groups(&entries);
+    let laws: Vec<(Box<dyn Law>, &str)> = vec![
+        (Box::new(tessitura_core::eye_laws::EyeAngryLaw), "Fac_Eye_Angry"),
+        (Box::new(tessitura_core::eye_laws::EyeLOpenLaw), "Fac_Eye_L_Open"),
+        (
+            Box::new(tessitura_core::eye_laws::EyeLowlidUpLaw),
+            "Fac_Eye_LowlidUp",
+        ),
+        (Box::new(tessitura_core::eye_laws::EyeLWinkLaw), "Fac_Eye_L_Wink"),
+    ];
+    let mut channels = Vec::new();
+    for (law, channel) in &laws {
+        let mut train = Vec::new();
+        for ((c, _), g) in &gs {
+            if c == channel {
+                let (t, _) = tessitura_core::fieldcheck::split_group(g);
+                train.extend(t);
+            }
+        }
+        let fit_input_training_accepted =
+            tessitura_core::fieldcheck::check_fit_input(&train, &gated).is_ok();
+        let reports = tessitura_core::fieldcheck::channel_reports(&**law, &dumps, &entries);
+        let report = reports
+            .into_iter()
+            .find(|r| r.channel == *channel)
+            .expect("eye channel report");
+        channels.push(serde_json::json!({
+            "channel": channel,
+            "fit_input_training_accepted": fit_input_training_accepted,
+            "training_entries": train.len(),
+            "report": report,
+        }));
+    }
+    let doc = serde_json::json!({
+        "format": "tessitura-fieldcheck-eye/1",
+        "channels": channels,
+    });
+    let text = serde_json::to_string_pretty(&doc).expect("eye reports serialise");
+    match std::fs::write(path, text) {
+        Ok(()) => {
+            println!("fieldcheck-eye -> {path}");
             ExitCode::SUCCESS
         }
         Err(e) => {

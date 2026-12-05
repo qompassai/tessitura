@@ -1111,7 +1111,7 @@ pub const LASH_U_TABLE: [[f64; 3]; 22] = [
 ];
 
 #[allow(clippy::excessive_precision)]
-const LASH_D_TABLE: [[f64; 3]; 22] = [
+pub const LASH_D_TABLE: [[f64; 3]; 22] = [
     [
         -0.015555190634481686,
         -0.0208424421851168,
