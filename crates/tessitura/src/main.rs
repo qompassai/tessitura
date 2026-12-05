@@ -21,10 +21,11 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Some("validate") => validate(&args[2..]),
+        Some("validate-bab") => validate_bab(&args[2..]),
         Some("oracle-verify") => oracle_verify(&args[2..]),
         _ => {
             eprintln!(
-                "tessitura {} — usage: tessitura <validate|oracle-verify|version> …\n\
+                "tessitura {} — usage: tessitura <validate|validate-bab|oracle-verify|version> …\n\
                  (build, census, battery, derive-rig, springs land per tranche)",
                 tessitura_core::crate_version()
             );
@@ -87,6 +88,52 @@ fn validate(args: &[String]) -> ExitCode {
             println!(
                 "spec OK: {} (pin {})",
                 value["character"].as_str().unwrap_or("?"),
+                spec::spec_pin(&bytes)
+            );
+            ExitCode::SUCCESS
+        }
+        Err(errors) => {
+            for e in &errors {
+                eprintln!("REFUSED: spec defect at {e}");
+            }
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// tessitura validate-bab <spec.json>
+/// The bab-spec/1 dialect's by-hand face: validation only, against
+/// the frozen dialect in `tessitura_core::bab_spec`. The census pin
+/// is a field of the document itself and is checked by the
+/// validator against the pin of record.
+fn validate_bab(args: &[String]) -> ExitCode {
+    let Some(path) = args.first() else {
+        eprintln!("usage: tessitura validate-bab <spec.json>");
+        return ExitCode::from(2);
+    };
+    if args.len() > 1 {
+        eprintln!("unexpected argument: {}", args[1]);
+        return ExitCode::from(2);
+    }
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("cannot read {path}: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let value: serde_json::Value = match serde_json::from_slice(&bytes) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("REFUSED: spec is not valid JSON: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match tessitura_core::bab_spec::validate_bab_spec(&value) {
+        Ok(()) => {
+            println!(
+                "bab-spec OK: {} (pin {})",
+                value["record"].as_str().unwrap_or("?"),
                 spec::spec_pin(&bytes)
             );
             ExitCode::SUCCESS
