@@ -4,8 +4,11 @@
 //! no subprocess. See `docs/DESIGN.md` for the programme charter.
 
 pub mod bab_geometry;
+pub mod bab_head;
 pub mod bab_landmarks;
+pub mod bab_merged;
 pub mod bab_params;
+pub mod bab_seat;
 pub mod bab_spec;
 pub mod contract;
 pub mod oracle;
