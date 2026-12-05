@@ -34,9 +34,10 @@ fn main() -> ExitCode {
         Some("fieldcheck-report") => fieldcheck_report(&args[2..]),
         Some("fieldcheck-controls") => fieldcheck_controls(&args[2..]),
         Some("fieldcheck-pilots") => fieldcheck_pilots(&args[2..]),
+        Some("fieldcheck-zones") => fieldcheck_zones(&args[2..]),
         _ => {
             eprintln!(
-                "tessitura {} — usage: tessitura <validate|validate-bab|validate-bab-head|bab-dump|bab-build|bab-spec|bab-landmarks|bab-seat|oracle-verify|fieldcheck-split|fieldcheck-report|fieldcheck-controls|fieldcheck-pilots|version> …\n\
+                "tessitura {} — usage: tessitura <validate|validate-bab|validate-bab-head|bab-dump|bab-build|bab-spec|bab-landmarks|bab-seat|oracle-verify|fieldcheck-split|fieldcheck-report|fieldcheck-controls|fieldcheck-pilots|fieldcheck-zones|version> …\n\
                  (build, census, battery, derive-rig, springs land per tranche)",
                 tessitura_core::crate_version()
             );
@@ -972,6 +973,42 @@ fn fieldcheck_controls(args: &[String]) -> ExitCode {
     match std::fs::write(path, text) {
         Ok(()) => {
             println!("fieldcheck-controls -> {path}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("cannot write {path}: {e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// tessitura fieldcheck-zones <manifest.json> <out.json>
+/// The R2b zone gate: the landmark form of head-loft zone
+/// assignment applied to each O4 dump's own loft positions
+/// with its own spec landmarks must reproduce the dump's
+/// native assignment exactly on all four dumps, and be
+/// stable at coincident points under x2 densified sampling.
+fn fieldcheck_zones(args: &[String]) -> ExitCode {
+    let (Some(manifest), Some(path)) = (args.first(), args.get(1)) else {
+        eprintln!("usage: tessitura fieldcheck-zones <manifest.json> <out.json>");
+        return ExitCode::from(2);
+    };
+    let dumps = match tessitura_core::fieldcheck::load_all_dumps(manifest) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("fieldcheck-zones: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let gate = tessitura_core::fieldcheck::zone_gate(&dumps);
+    let doc = serde_json::json!({
+        "format": "tessitura-fieldcheck-zones/1",
+        "gate": gate,
+    });
+    let text = serde_json::to_string_pretty(&doc).expect("zones serialise");
+    match std::fs::write(path, text) {
+        Ok(()) => {
+            println!("fieldcheck-zones -> {path}");
             ExitCode::SUCCESS
         }
         Err(e) => {

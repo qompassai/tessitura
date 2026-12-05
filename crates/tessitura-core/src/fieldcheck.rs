@@ -215,8 +215,55 @@ pub fn check_fit_input(
 pub trait Law {
     /// Evaluate the law at (channel, zone, t).
     fn eval(&self, channel: &str, zone: &str, t: f64) -> [f64; 3];
+    /// Evaluate the law at a foreign dump's own vertex
+    /// position with that dump's own spec parameters (R2b
+    /// evaluator fix: the R2a t-only path reconstructed
+    /// positions from the NATIVE construction, which emitted
+    /// the Eye_Sad TRANSFER-FAIL of record). Laws whose form
+    /// is a function of position override this; laws whose
+    /// definition is the t-coordinate itself (the baseline
+    /// interpolant of record, the ordinal decoy, the station
+    /// ramp) keep the default, which is their definition.
+    fn eval_at(
+        &self,
+        channel: &str,
+        zone: &str,
+        _pos: [f64; 3],
+        _spec: &DumpSpec,
+        t: f64,
+    ) -> [f64; 3] {
+        self.eval(channel, zone, t)
+    }
     /// Human-readable name of the law, for reports.
     fn describe(&self) -> String;
+}
+
+/// One dump's own spec parameters, read from its
+/// `spec_scaled` block (the parameters its builder actually
+/// used; scaled frame, matching the dump's vertex positions).
+#[derive(Clone, Debug, Serialize)]
+pub struct DumpSpec {
+    pub eye_x: f64,
+    pub eye_z: f64,
+    pub mouth_z: f64,
+    pub brow_z: f64,
+    pub eyeball_centre_y: f64,
+    pub pupil_r: f64,
+    pub radial_scale: f64,
+    pub z_scale: f64,
+    /// Head section rows [z, rx, ry, off, n] of the spec.
+    pub head_sections: Vec<[f64; 5]>,
+}
+
+impl DumpSpec {
+    /// Section ring z's (scaled frame), for zone assignment.
+    pub fn section_zs(&self) -> Vec<f64> {
+        self.head_sections.iter().map(|r| r[0]).collect()
+    }
+    /// Total loft vertex count (sum of section ring counts).
+    pub fn loft_count(&self) -> usize {
+        self.head_sections.iter().map(|r| r[4] as usize).sum()
+    }
 }
 
 /// Normalized ordinal fraction of an entry within its group.
@@ -522,6 +569,14 @@ pub struct DumpField {
     pub points: BTreeMap<(String, String, u32), ([f64; 3], [f64; 3])>,
     /// (zone) -> vertex population of the dump's head.
     pub zone_population: BTreeMap<String, u32>,
+    /// The dump's own spec parameters (spec_scaled).
+    pub spec: DumpSpec,
+    /// Head offset of the dump's body verts, located and
+    /// verified mechanically in load_dump.
+    pub head_offset: usize,
+    /// The head loft's own (position, zone) pairs, in
+    /// construction order (the first loft_count head verts).
+    pub loft: Vec<([f64; 3], String)>,
 }
 
 /// Load one O4 dump JSON: locate the compute_morphs call,
@@ -623,10 +678,51 @@ pub fn load_dump(path: &str, name: &str) -> Result<DumpField, String> {
             }
         }
     }
+    // The dump's own spec parameters (spec_scaled: the
+    // parameters its builder actually used, scaled frame).
+    let ss = doc.get("spec_scaled").ok_or("dump has no spec_scaled")?;
+    let face = ss.get("face").ok_or("spec_scaled has no face")?;
+    let fg = |k: &str| face.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0);
+    let mut head_sections = Vec::new();
+    if let Some(rows) = ss.get("head_sections").and_then(|v| v.as_array()) {
+        for r in rows {
+            let a = r.as_array().ok_or("head section row not an array")?;
+            let mut row = [0.0; 5];
+            for (i, slot) in row.iter_mut().enumerate() {
+                *slot = a.get(i).and_then(|v| v.as_f64()).unwrap_or(0.0);
+            }
+            head_sections.push(row);
+        }
+    }
+    let spec = DumpSpec {
+        eye_x: fg("eye_x"),
+        eye_z: fg("eye_z"),
+        mouth_z: fg("mouth_z"),
+        brow_z: fg("brow_z"),
+        eyeball_centre_y: fg("eyeball_centre_y"),
+        pupil_r: fg("pupil_r"),
+        radial_scale: ss
+            .get("radial_scale")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(1.0),
+        z_scale: ss.get("z_scale").and_then(|v| v.as_f64()).unwrap_or(1.0),
+        head_sections,
+    };
+    let loft: Vec<([f64; 3], String)> = (0..spec.loft_count().min(hverts.len()))
+        .map(|i| {
+            (
+                as3(&hverts[i]),
+                hzones[i].as_str().unwrap_or("").to_string(),
+            )
+        })
+        .collect();
     Ok(DumpField {
         name: name.to_string(),
         points,
         zone_population,
+        spec,
+        head_offset: offset,
+        loft,
     })
 }
 
@@ -663,6 +759,161 @@ pub fn load_foreign_dumps(manifest_path: &str) -> Result<Vec<DumpField>, String>
         out.push(load_dump(&path, &name)?);
     }
     Ok(out)
+}
+
+/// Load all four O4 dumps including the heir (native) dump,
+/// for the zone-assignment gate (the landmark form must
+/// reproduce native assignment on every dump's spec).
+pub fn load_all_dumps(manifest_path: &str) -> Result<Vec<DumpField>, String> {
+    let text = std::fs::read_to_string(manifest_path)
+        .map_err(|e| format!("read {manifest_path}: {e}"))?;
+    let doc: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| format!("parse {manifest_path}: {e}"))?;
+    let entries = doc
+        .get("entries")
+        .and_then(|e| e.as_array())
+        .ok_or("manifest has no entries")?;
+    let mut out = Vec::new();
+    for want in ["heir", "sadie", "katya", "prima"] {
+        let mut found = None;
+        for e in entries {
+            let role = e.get("role").and_then(|r| r.as_str()).unwrap_or("");
+            let oracle = e.get("oracle").and_then(|r| r.as_str()).unwrap_or("");
+            if oracle == "O4" && role.contains(want) {
+                found = e.get("path").and_then(|p| p.as_str()).map(|s| s.to_string());
+                break;
+            }
+        }
+        let path = found.ok_or_else(|| format!("no O4 dump for {want} in manifest"))?;
+        let name = if want == "prima" {
+            "prima-prefill".to_string()
+        } else {
+            want.to_string()
+        };
+        out.push(load_dump(&path, &name)?);
+    }
+    Ok(out)
+}
+
+/// Zone-gate outcome for one dump.
+#[derive(Serialize)]
+pub struct DumpZoneGate {
+    pub dump: String,
+    pub head_offset: usize,
+    /// Loft verts compared against the dump's own zones.
+    pub verts_compared: usize,
+    pub mismatches: usize,
+    /// First mismatches, as (index, dump zone, landmark zone).
+    pub mismatch_examples: Vec<(usize, String, String)>,
+    /// Densified (x2 per ring) coincident-vert stability:
+    /// densified verts at native positions must keep the
+    /// native assignment (a position function cannot drift
+    /// at coincident points; the (ring, k) table could).
+    pub densified_coincident_compared: usize,
+    pub densified_coincident_mismatches: usize,
+    /// Native vs densified zone populations.
+    pub native_population: BTreeMap<String, u32>,
+    pub densified_population: BTreeMap<String, u32>,
+}
+
+/// The zone gate over all dumps.
+#[derive(Serialize)]
+pub struct ZoneGate {
+    pub dumps: Vec<DumpZoneGate>,
+    pub total_compared: usize,
+    pub total_mismatches: usize,
+    pub exact_on_all: bool,
+}
+
+/// The R2b zone gate: the landmark form
+/// (geometry::head_zone_landmark) applied to each dump's own
+/// loft positions with that dump's own spec landmarks must
+/// reproduce the dump's native zone assignment EXACTLY, and
+/// must be stable at coincident points under the Check C
+/// densified sampling (each ring resampled at x2: even
+/// densified indices coincide with native verts).
+pub fn zone_gate(dumps: &[DumpField]) -> ZoneGate {
+    let mut out = Vec::new();
+    let mut total_compared = 0usize;
+    let mut total_mismatches = 0usize;
+    for d in dumps {
+        let zs = d.spec.section_zs();
+        let assign = |pos: [f64; 3]| {
+            crate::geometry::head_zone_landmark(
+                pos, d.spec.eye_x, d.spec.eye_z, d.spec.mouth_z, &zs,
+            )
+        };
+        let mut mismatches = 0usize;
+        let mut examples = Vec::new();
+        let mut native_pop: BTreeMap<String, u32> = BTreeMap::new();
+        for (i, (pos, want)) in d.loft.iter().enumerate() {
+            *native_pop.entry(want.clone()).or_insert(0) += 1;
+            let got = assign(*pos);
+            if got != want.as_str() {
+                mismatches += 1;
+                if examples.len() < 10 {
+                    examples.push((i, want.clone(), got.to_string()));
+                }
+            }
+        }
+        // Densified sampling: per section ring, resample at
+        // x2 by linear interpolation between adjacent native
+        // loft verts of the ring (wrapping); even indices
+        // coincide with native verts.
+        let mut dens_compared = 0usize;
+        let mut dens_mismatch = 0usize;
+        let mut dens_pop: BTreeMap<String, u32> = BTreeMap::new();
+        let mut base = 0usize;
+        for row in &d.spec.head_sections {
+            let n = row[4] as usize;
+            if n == 0 || base + n > d.loft.len() {
+                base += n;
+                continue;
+            }
+            let ring = &d.loft[base..base + n];
+            for k in 0..2 * n {
+                let pos = if k % 2 == 0 {
+                    ring[k / 2].0
+                } else {
+                    let a = ring[k / 2].0;
+                    let b = ring[(k / 2 + 1) % n].0;
+                    [
+                        (a[0] + b[0]) / 2.0,
+                        (a[1] + b[1]) / 2.0,
+                        (a[2] + b[2]) / 2.0,
+                    ]
+                };
+                let got = assign(pos);
+                *dens_pop.entry(got.to_string()).or_insert(0) += 1;
+                if k % 2 == 0 {
+                    dens_compared += 1;
+                    if got != ring[k / 2].1.as_str() {
+                        dens_mismatch += 1;
+                    }
+                }
+            }
+            base += n;
+        }
+        total_compared += d.loft.len();
+        total_mismatches += mismatches;
+        out.push(DumpZoneGate {
+            dump: d.name.clone(),
+            head_offset: d.head_offset,
+            verts_compared: d.loft.len(),
+            mismatches,
+            mismatch_examples: examples,
+            densified_coincident_compared: dens_compared,
+            densified_coincident_mismatches: dens_mismatch,
+            native_population: native_pop,
+            densified_population: dens_pop,
+        });
+    }
+    ZoneGate {
+        exact_on_all: total_mismatches == 0,
+        dumps: out,
+        total_compared,
+        total_mismatches,
+    }
 }
 
 /// Check B form for a channel.
@@ -716,7 +967,7 @@ pub fn eval_foreign(
     for d in dumps {
         let mut dl = Vec::new();
         let mut db = Vec::new();
-        for ((c, z, o), (_, delta)) in &d.points {
+        for ((c, z, o), (pos, delta)) in &d.points {
             if c != channel || !native_zones.contains(z) {
                 continue;
             }
@@ -727,8 +978,15 @@ pub fn eval_foreign(
             } else {
                 *o as f64 / fmax as f64
             };
-            dl.push(norm(sub(law.eval(channel, z, t), *delta)));
-            db.push(norm(sub(baseline.eval(channel, z, t), *delta)));
+            // R2b: the law is evaluated at the dump's OWN
+            // vertex position with the dump's OWN spec
+            // parameters; t is carried only for laws whose
+            // definition is the t-coordinate (the baseline).
+            dl.push(norm(sub(law.eval_at(channel, z, *pos, &d.spec, t), *delta)));
+            db.push(norm(sub(
+                baseline.eval_at(channel, z, *pos, &d.spec, t),
+                *delta,
+            )));
         }
         law_errs.extend_from_slice(&dl);
         base_errs.extend_from_slice(&db);

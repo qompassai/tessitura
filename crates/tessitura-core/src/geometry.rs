@@ -524,23 +524,66 @@ pub fn head_ring_head_w(z_t: f64) -> f64 {
     smoothstep((z_t - HEAD_W_A) / (HEAD_W_B - HEAD_W_A))
 }
 
-fn head_zone(ri: usize, k: usize) -> &'static str {
-    // (ring, k) windows measured from the dumps (heir/katya agree;
-    // specs whose eye placement differs drift by a vert or two —
-    // the zone assignment follows the eye/mouth landmarks and the
-    // window table is the template form of that rule).
-    match (ri, k) {
-        (5, 22..=26) | (6, 23..=25) => "LIP",
-        (9, 20..=23) => "LID_L_R",
-        (9, 25..=28) => "LID_L_L",
-        (10..=12, 20..=23) => "LID_U_R",
-        (10..=12, 25..=28) => "LID_U_L",
-        (13, 21..=23) | (14, 21..=23) => "LID_U_R",
-        (13, 25..=27) | (14, 25..=27) => "LID_U_L",
-        (15, 22..=23) => "LID_U_R",
-        (15, 25..=26) => "LID_U_L",
-        _ => "SKIN",
+/// Landmark form of head-loft zone assignment (R2b, adopted:
+/// it reproduces the dumps' native assignment EXACTLY on all
+/// four O4 specs — see fieldcheck::zone_gate). Zone windows
+/// are functions of the spec's own landmark positions and
+/// section rings (spec data, resolution-independent), applied
+/// to the vert's final (displaced) position in the scaled
+/// frame. This is the generating rule of the reference
+/// builders (fleet "zone cure", 2026-11-27): the two section
+/// rings bracketing mouth_z are the lips; the rings from the
+/// highest ring below the eye line upward carry the lids,
+/// split at the eye line. It replaces the former (ring, k)
+/// window table, which was the template form of this rule
+/// and mis-assigned at perturbed ring counts (R0 §2).
+///
+/// Thresholds (metres, scaled frame) are the builders' own:
+/// lid x-halfwidth 0.022 about ±eye_x, front y < -0.038;
+/// lip |x| <= 0.021, front y < -0.040, z within the bracketing
+/// rings (each widened by 0.001); the eye-line split and the
+/// lid lower bound carry the same 0.001 tolerance.
+pub fn head_zone_landmark(
+    pos: [f64; 3],
+    eye_x: f64,
+    eye_z: f64,
+    mouth_z: f64,
+    section_zs: &[f64],
+) -> &'static str {
+    let mlo = section_zs
+        .iter()
+        .copied()
+        .filter(|z| *z < mouth_z)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let mhi = section_zs
+        .iter()
+        .copied()
+        .filter(|z| *z > mouth_z)
+        .fold(f64::INFINITY, f64::min);
+    let elo = section_zs
+        .iter()
+        .copied()
+        .filter(|z| *z < eye_z - 0.001)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let (x, y, z) = (pos[0], pos[1], pos[2]);
+    let mut zone = "SKIN";
+    if y < -0.038 {
+        for (s, nm) in [(1.0, "L"), (-1.0, "R")] {
+            if (x - s * eye_x).abs() <= 0.022 && z >= elo - 0.001 {
+                zone = if z >= eye_z - 0.001 {
+                    if nm == "L" { "LID_U_L" } else { "LID_U_R" }
+                } else if nm == "L" {
+                    "LID_L_L"
+                } else {
+                    "LID_L_R"
+                };
+            }
+        }
     }
+    if x.abs() <= 0.021 && z >= mlo - 0.001 && z <= mhi + 0.001 && y < -0.040 {
+        zone = "LIP";
+    }
+    zone
 }
 
 /// build_head_loft: the 18-section ellipse loft of the head (per-row
@@ -589,6 +632,23 @@ pub fn build_head_loft(spec: &Value) -> Part {
         .and_then(Value::as_f64)
         .map(|v| v / zs)
         .unwrap_or(1.578);
+    // Scaled-frame landmarks for zone assignment (the scaled
+    // spec carries face landmarks and section z's in the same
+    // scaled frame as the loft verts; defaults are the
+    // template values of record, scaled).
+    let mouth_z_s = face
+        .get("mouth_z")
+        .and_then(Value::as_f64)
+        .unwrap_or(1.514 * zs);
+    let eye_z_s = face
+        .get("eye_z")
+        .and_then(Value::as_f64)
+        .unwrap_or(1.578 * zs);
+    let eye_x_s = face
+        .get("eye_x")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.0325 * rs);
+    let section_zs: Vec<f64> = rows.iter().map(|r| r[0]).collect();
     let mut part = Part::new("head_loft");
     let mut bases: Vec<usize> = Vec::new();
     // Pure-ellipse positions (scaled frame). The face rules below
@@ -618,9 +678,10 @@ pub fn build_head_loft(spec: &Value) -> Part {
             let ey = ry * t.sin() + off;
             ellipse.push([ex, ey, z]);
             let dy = head_field(ex / rs, (ey - off) / rs, z / zs, mouth_z, eye_z);
+            let pos = [ex, ey + dy, z];
             part.add_vert(
-                [ex, ey + dy, z],
-                head_zone(ri, k),
+                pos,
+                head_zone_landmark(pos, eye_x_s, eye_z_s, mouth_z_s, &section_zs),
                 w.clone(),
                 [k as f64 / n as f64, 0.1 * ri as f64],
             );
@@ -2562,6 +2623,41 @@ mod tests {
             let g = head_ring_head_w(z);
             assert!((g - want).abs() <= band, "head z={z}: {g} vs {want}");
         }
+    }
+
+    #[test]
+    fn head_zone_landmark_matches_dump_positions() {
+        // Positions and zones of record from the O4 dumps
+        // (heir-b2 and prima-prefill build_head loft verts),
+        // with each dump's own spec landmarks and section z's.
+        let heir_zs: Vec<f64> = vec![
+            1.452, 1.46, 1.47, 1.48, 1.492, 1.505, 1.52, 1.535, 1.552, 1.568, 1.578, 1.59,
+            1.604, 1.618, 1.634, 1.65, 1.664, 1.676,
+        ];
+        let hz = |p: [f64; 3]| head_zone_landmark(p, 0.031525, 1.578, 1.514, &heir_zs);
+        assert_eq!(hz([-0.0470, -0.0391, 1.578]), "LID_U_R");
+        assert_eq!(hz([0.0130, -0.0552, 1.578]), "LID_U_L");
+        assert_eq!(hz([-0.0473, -0.0398, 1.568]), "LID_L_R");
+        assert_eq!(hz([0.0, -0.0592, 1.578]), "SKIN");
+        assert_eq!(hz([0.0552, -0.0313, 1.578]), "SKIN");
+        // LIP: a front vert between the mouth-bracketing rings.
+        assert_eq!(hz([0.0, -0.055, 1.505]), "LIP");
+        assert_eq!(hz([0.03, -0.055, 1.505]), "SKIN");
+        // prima-prefill: fewer rings, landmarks shifted; the
+        // singleton LID verts at her top ring and the SKIN
+        // vert between them are the drift-prone cases.
+        let prima_zs: Vec<f64> = vec![
+            1.42606728, 1.43588868, 1.44571008, 1.45946004, 1.4781207, 1.50070992,
+            1.52428128, 1.54981692, 1.56945972, 1.59303108, 1.6156203, 1.63231668,
+            1.64606664,
+        ];
+        let pz = |p: [f64; 3]| {
+            head_zone_landmark(p, 0.0325, 1.54981692, 1.48695996, &prima_zs)
+        };
+        assert_eq!(pz([0.0191, -0.0397, 1.63231668]), "LID_U_L");
+        assert_eq!(pz([-0.0191, -0.0397, 1.63231668]), "LID_U_R");
+        assert_eq!(pz([0.0098, -0.0422, 1.63231668]), "SKIN");
+        assert_eq!(pz([-0.0499, -0.0422, 1.52428128]), "LID_L_R");
     }
 
     #[test]

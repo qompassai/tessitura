@@ -36,7 +36,7 @@ pub const RADIAL_SCALE: f64 = 0.97;
 /// eye_z of the native construction (spec parameter).
 pub const EYE_Z: f64 = 1.578;
 
-use crate::fieldcheck::Law;
+use crate::fieldcheck::{DumpSpec, Law};
 use crate::geometry::{BROW_TABLE, LASH_U_TABLE};
 
 /// Linear interpolation of a per-ordinal series at a
@@ -96,6 +96,21 @@ impl Law for BrowSadLaw {
         let s0 = interp_series(&BROW_TABLE.iter().map(|r| r[0]).collect::<Vec<_>>(), x_ord);
         let u = (EYE_X + s0 * RADIAL_SCALE).abs();
         [0.0, 0.0, EBR_SAD_A + EBR_SAD_B * u]
+    }
+    fn eval_at(
+        &self,
+        channel: &str,
+        zone: &str,
+        pos: [f64; 3],
+        _spec: &DumpSpec,
+        _t: f64,
+    ) -> [f64; 3] {
+        // Foreign evaluation at the dump's own position: the
+        // law is a function of |x| alone, read directly.
+        if channel != "Fac_Ebr_Sad" || (zone != "BROW_L" && zone != "BROW_R") {
+            return [0.0; 3];
+        }
+        [0.0, 0.0, EBR_SAD_A + EBR_SAD_B * pos[0].abs()]
     }
     fn describe(&self) -> String {
         format!(
@@ -229,6 +244,28 @@ impl Law for EyeSadLaw {
         let gz = (z - EYE_Z) / EYE_SAD_SIG;
         [0.0, 0.0, EYE_SAD_A + EYE_SAD_B * (-(gx * gx) - (gz * gz)).exp()]
     }
+    fn eval_at(
+        &self,
+        channel: &str,
+        zone: &str,
+        pos: [f64; 3],
+        spec: &DumpSpec,
+        _t: f64,
+    ) -> [f64; 3] {
+        // Foreign evaluation at the dump's OWN position with
+        // the dump's OWN spec eye_z (what its builder
+        // evaluated). This is the R2b fix for the R2a
+        // TRANSFER-FAIL of record: no native reconstruction
+        // enters here.
+        if channel != "Fac_Eye_Sad"
+            || !matches!(zone, "LID_U_L" | "LID_U_R" | "LASH_U_L" | "LASH_U_R")
+        {
+            return [0.0; 3];
+        }
+        let gx = (pos[0].abs() - EYE_SAD_MU) / EYE_SAD_SIG;
+        let gz = (pos[2] - spec.eye_z) / EYE_SAD_SIG;
+        [0.0, 0.0, EYE_SAD_A + EYE_SAD_B * (-(gx * gx) - (gz * gz)).exp()]
+    }
     fn describe(&self) -> String {
         format!(
             "Fac_Eye_Sad pilot law: dz = {EYE_SAD_A} + {EYE_SAD_B} * exp(-(((|x|-{EYE_SAD_MU})/{EYE_SAD_SIG})^2) - (((z-EYE_Z)/{EYE_SAD_SIG})^2)) (upper-zone segment, nonlinear LSQ on training subset)"
@@ -295,6 +332,36 @@ impl Law for PupilHeartLaw {
             r * (PUPIL_A1 * th.cos() + PUPIL_B1 * th.sin()),
             PUPIL_D0,
             r * (PUPIL_A2 * th.cos() + PUPIL_B2 * th.sin()),
+        ]
+    }
+    fn eval_at(
+        &self,
+        channel: &str,
+        zone: &str,
+        pos: [f64; 3],
+        spec: &DumpSpec,
+        _t: f64,
+    ) -> [f64; 3] {
+        // Foreign evaluation at the dump's own position: the
+        // polar coordinates are taken about the dump's own
+        // fan centre (±spec eye_x, spec eye_z) in the (x, z)
+        // plane, with the dump's own ring radius in the
+        // position itself.
+        if channel != "Fac_Pupil_Heart" || zone != "PUPIL" {
+            return [0.0; 3];
+        }
+        let cx = if pos[0] >= 0.0 { spec.eye_x } else { -spec.eye_x };
+        let dx = pos[0] - cx;
+        let dz = pos[2] - spec.eye_z;
+        let r = (dx * dx + dz * dz).sqrt();
+        if r == 0.0 {
+            return [0.0, PUPIL_D0, 0.0];
+        }
+        let (c, s) = (dx / r, dz / r);
+        [
+            r * (PUPIL_A1 * c + PUPIL_B1 * s),
+            PUPIL_D0,
+            r * (PUPIL_A2 * c + PUPIL_B2 * s),
         ]
     }
     fn describe(&self) -> String {
