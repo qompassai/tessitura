@@ -11,7 +11,7 @@
   },
   {
    "oracle": "B2",
-   "role": "Python builder of record (A1 port equivalence target; retires only on the A5 adoption ruling)",
+   "role": "Python builder, oracle of record (A1 port equivalence target; retired from builder of record on the A5 adoption ruling, Owner 2026-12-04 21:42 PT; pin and seat unchanged)",
    "host": "primo",
    "path": "/home/phaedrus/.local/share/pax/buildabod-cleanroom-20261204/builder/builder.py",
    "sha256": "59507c57b3e4b75ae9aa98d131ade572efabc853dd38ce385974c58f1e1eb2a0",
