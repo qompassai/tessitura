@@ -183,11 +183,13 @@ fn sexp(v: f64) -> f64 {
     }
 }
 
-/// One midpoint level between adjacent station rows, the
-/// builder's `densify` at the frozen DENSIFY_LEVELS.
-fn densify<const N: usize>(rows: &[[f64; N]]) -> Vec<[f64; N]> {
+/// Midpoint densification of a station table, the builder's
+/// `densify` iterated `levels` times (the sampling's
+/// densify_levels; the cage profile passes the frozen
+/// DENSIFY_LEVELS).
+fn densify<const N: usize>(rows: &[[f64; N]], levels: u64) -> Vec<[f64; N]> {
     let mut current: Vec<[f64; N]> = rows.to_vec();
-    for _ in 0..bab_spec::DENSIFY_LEVELS {
+    for _ in 0..levels {
         let mut out = Vec::with_capacity(2 * current.len() - 1);
         out.push(current[0]);
         for pair in current.windows(2) {
@@ -276,9 +278,19 @@ impl RawLoft {
     }
 }
 
-fn build_loft(tables: &BabTables) -> RawLoft {
-    let n_main = bab_spec::MAIN_RING as usize;
-    let n_arm = bab_spec::ARM_RING as usize;
+fn build_loft(tables: &BabTables, sampling: bab_spec::Sampling) -> RawLoft {
+    let n_main = sampling.main_ring as usize;
+    let n_arm = sampling.arm_ring as usize;
+    // The two-lobe ring is 1 tip + (R/2−1) arc + 1 tip +
+    // (R/2−1) arc verts: R must be even and at least 6.
+    // Both profiles of record satisfy this; the assert is
+    // the construction's contract, not a tunable.
+    assert!(
+        n_main >= 6 && n_main.is_multiple_of(2),
+        "the two-lobe ring needs an even main ring of at least 6"
+    );
+    let half = n_main / 2;
+    let arc = half - 1;
     let mut loft = RawLoft {
         verts: Vec::new(),
         faces: Vec::new(),
@@ -288,8 +300,8 @@ fn build_loft(tables: &BabTables) -> RawLoft {
 
     // Main loft: densified two-lobe rows, then single-outline
     // rows, every ring at MAIN_RING verts.
-    let lobe_rows = densify(&tables.lobes);
-    let single_rows = densify(&tables.singles);
+    let lobe_rows = densify(&tables.lobes, sampling.densify_levels);
+    let single_rows = densify(&tables.singles, sampling.densify_levels);
     let nr = lobe_rows.len() + single_rows.len();
     let mut rings: Vec<Vec<u32>> = Vec::with_capacity(nr);
     for (ri, row) in lobe_rows.iter().enumerate() {
@@ -308,8 +320,8 @@ fn build_loft(tables: &BabTables) -> RawLoft {
                 v: vfrac,
             },
         ));
-        for j in 0..23 {
-            let psi = -PI / 2.0 + PI * (j as f64) / 22.0;
+        for j in 0..arc {
+            let psi = -PI / 2.0 + PI * (j as f64) / ((arc - 1) as f64);
             let x = cx + a * sexp(psi.cos());
             let y = cy + b * sexp(psi.sin());
             idx.push(loft.add_vert(
@@ -320,7 +332,7 @@ fn build_loft(tables: &BabTables) -> RawLoft {
                     ax: cx,
                     ay: cy,
                     bsec: b,
-                    u: (1 + j) as f64 / 48.0,
+                    u: (1 + j) as f64 / (n_main as f64),
                     v: vfrac,
                 },
             ));
@@ -333,12 +345,12 @@ fn build_loft(tables: &BabTables) -> RawLoft {
                 ax: 0.0,
                 ay: cy,
                 bsec: b,
-                u: 24.0 / 48.0,
+                u: (half as f64) / (n_main as f64),
                 v: vfrac,
             },
         ));
-        for j in 0..23 {
-            let psi = PI / 2.0 - PI * (j as f64) / 22.0;
+        for j in 0..arc {
+            let psi = PI / 2.0 - PI * (j as f64) / ((arc - 1) as f64);
             let x = -(cx + a * sexp(psi.cos()));
             let y = cy + b * sexp(psi.sin());
             idx.push(loft.add_vert(
@@ -349,7 +361,7 @@ fn build_loft(tables: &BabTables) -> RawLoft {
                     ax: -cx,
                     ay: cy,
                     bsec: b,
-                    u: (25 + j) as f64 / 48.0,
+                    u: (half + 1 + j) as f64 / (n_main as f64),
                     v: vfrac,
                 },
             ));
@@ -379,7 +391,7 @@ fn build_loft(tables: &BabTables) -> RawLoft {
                     ax: 0.0,
                     ay: cy,
                     bsec: b,
-                    u: k as f64 / 48.0,
+                    u: k as f64 / (n_main as f64),
                     v: vfrac,
                 },
             ));
@@ -431,7 +443,7 @@ fn build_loft(tables: &BabTables) -> RawLoft {
     // Arm tubes: capped, intersecting the torso (the
     // intersection is a named property of the construction,
     // RECORD §9.6 — preserved as-is, not welded).
-    let arm_rows = densify(&tables.arms);
+    let arm_rows = densify(&tables.arms, sampling.densify_levels);
     let na = arm_rows.len();
     for (side_sign, part_id, comp) in [(1.0, 1, COMP_ARM_L), (-1.0, 2, COMP_ARM_R)] {
         let mut arings: Vec<Vec<u32>> = Vec::with_capacity(na);
@@ -670,13 +682,27 @@ pub fn build_bab_body(tables: &BabTables) -> BabBody {
     build_bab_body_and_meta(tables).0
 }
 
+/// The same build at an explicit sampling (assessment A4:
+/// the cage entry points delegate at Sampling::CAGE).
+pub fn build_bab_body_s(tables: &BabTables, sampling: bab_spec::Sampling) -> BabBody {
+    build_bab_body_and_meta_s(tables, sampling).0
+}
+
 /// The same build, also returning the meta channels the
 /// parameter rules read ([`BabMeta`]). The body is built by
 /// the identical path as [`build_bab_body`]; the meta is a
 /// read-only by-product of the construction, not a second
 /// build.
 pub fn build_bab_body_and_meta(tables: &BabTables) -> (BabBody, BabMeta) {
-    let mut loft = build_loft(tables);
+    build_bab_body_and_meta_s(tables, bab_spec::Sampling::CAGE)
+}
+
+/// [`build_bab_body_and_meta`] at an explicit sampling.
+pub fn build_bab_body_and_meta_s(
+    tables: &BabTables,
+    sampling: bab_spec::Sampling,
+) -> (BabBody, BabMeta) {
+    let mut loft = build_loft(tables, sampling);
     let [front_w, back_w, bust_w, glute_w] = apply_bump_shaping(&mut loft);
     fix_winding(&mut loft);
     let wall = build_weights(&loft.verts, &loft.meta);
@@ -720,6 +746,11 @@ pub fn build_neutral_body() -> BabBody {
     build_bab_body(&BabTables::of_record())
 }
 
+/// The neutral body at an explicit sampling.
+pub fn build_neutral_body_s(sampling: bab_spec::Sampling) -> BabBody {
+    build_bab_body_s(&BabTables::of_record(), sampling)
+}
+
 /// The neck cap centre's position in the standard build:
 /// the fan centre `build_loft` places over the last main
 /// ring. Named once, here, because the open variant finds
@@ -757,7 +788,13 @@ pub struct BabOpenBody {
 /// faces are exactly the faces that reference it, and the
 /// ring is the fan's other vertices.
 pub fn build_bab_body_open(tables: &BabTables) -> BabOpenBody {
-    let full = build_bab_body(tables);
+    build_bab_body_open_s(tables, bab_spec::Sampling::CAGE)
+}
+
+/// [`build_bab_body_open`] at an explicit sampling: the
+/// neck fan spans the sampling's main ring.
+pub fn build_bab_body_open_s(tables: &BabTables, sampling: bab_spec::Sampling) -> BabOpenBody {
+    let full = build_bab_body_s(tables, sampling);
     let cap = full
         .part
         .verts
@@ -779,7 +816,7 @@ pub fn build_bab_body_open(tables: &BabTables) -> BabOpenBody {
     }
     assert_eq!(
         ring_set.len(),
-        bab_spec::MAIN_RING as usize,
+        sampling.main_ring as usize,
         "the neck fan spans the full main ring"
     );
     let mut ring = ring_set;
@@ -982,6 +1019,45 @@ mod tests {
             }
         }
         assert!(max_delta > 1e-4, "max basis delta {max_delta}");
+    }
+
+    // A4: the d22k profile builds the same construction at
+    // the pinned counts, closed and normalised (assessment
+    // §A4.0 gate (c), in-crate half).
+
+    #[test]
+    fn d22k_counts_match_the_profile_of_record() {
+        let body = build_neutral_body_s(bab_spec::Sampling::D22K);
+        let (verts, faces) = bab_spec::expected_counts(bab_spec::Sampling::D22K);
+        assert_eq!((verts, faces), (22002, 22128));
+        assert_eq!(body.part.verts.len(), verts as usize);
+        assert_eq!(body.part.faces.len(), faces as usize);
+        assert_eq!(body.wall.len(), verts as usize);
+    }
+
+    #[test]
+    fn d22k_topology_is_a_closed_manifold() {
+        let body = build_neutral_body_s(bab_spec::Sampling::D22K);
+        let faces: Vec<Vec<u32>> = body.part.faces.iter().map(|f| f.indices.clone()).collect();
+        assert_eq!(edge_census(&faces), (0, 0));
+    }
+
+    #[test]
+    fn d22k_weights_are_normalised_and_within_the_influence_cap() {
+        let body = build_neutral_body_s(bab_spec::Sampling::D22K);
+        for row in &body.wall {
+            let tot: f64 = row.iter().sum();
+            assert!((tot - 1.0).abs() < 1e-9, "row sum {tot}");
+            let nonzero = row.iter().filter(|w| **w > 0.0).count();
+            assert!((1..=4).contains(&nonzero), "influences {nonzero}");
+        }
+    }
+
+    #[test]
+    fn d22k_twin_builds_are_byte_identical() {
+        let a = dump_bytes(&build_neutral_body_s(bab_spec::Sampling::D22K));
+        let b = dump_bytes(&build_neutral_body_s(bab_spec::Sampling::D22K));
+        assert_eq!(a, b);
     }
 
     #[test]

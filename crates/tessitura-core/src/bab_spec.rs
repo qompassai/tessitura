@@ -16,8 +16,9 @@
 //!   (`census/census_ref.json` in the BaB seat), pinned in
 //!   `CENSUS_PIN` below. A spec whose pin differs is refused by
 //!   name before any work — the dialect's B10-shaped contract.
-//! - `sampling`: the loft sampling constants of record (ring
-//!   counts, densify levels, arm axis height, outline exponent).
+//! - `sampling`: the loft sampling constants of record (density
+//!   profile name, ring counts, densify levels, arm axis height,
+//!   outline exponent).
 //! - `stations`: the authored station tables — two-lobe leg/foot
 //!   rows `[z, cx, a, b, cy, notch]`, single-outline pelvis/torso/
 //!   neck rows `[z, a, b, cy]`, arm tube rows `[x, ry, rz]`.
@@ -42,9 +43,11 @@
 //! (assessment §0, phase A5).
 //!
 //! What A0 does NOT contain: geometry (A1), the 51 field rules and
-//! the calibration machinery (A2), the head seat (A3), the density
-//! block and native ~22k sampling (A4). This module is the frozen
-//! definition and its validator, nothing more.
+//! the calibration machinery (A2), the head seat (A3). The density
+//! profiles and native ~22k sampling land at A4 (2026-12-04): the
+//! `sampling` block names a profile of record (`cage` | `d22k`),
+//! and the validator pins the block's numeric fields to that
+//! profile's constants.
 
 use serde_json::Value;
 
@@ -70,6 +73,86 @@ pub const DENSIFY_LEVELS: u64 = 1;
 pub const ARM_Z: f64 = 1.445;
 /// Superellipse outline exponent of the loft cross-sections.
 pub const OUTLINE_EXPONENT: f64 = 0.85;
+
+/// Sampling density of a build: the ring counts and the
+/// densification level. Density is pinned spec data
+/// (assessment §A4.0): a bab-spec document names a profile
+/// of record in its `sampling` block, and the validator
+/// refuses any numeric field that disagrees with the named
+/// profile's constants.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Sampling {
+    pub main_ring: u64,
+    pub arm_ring: u64,
+    pub densify_levels: u64,
+}
+
+impl Sampling {
+    /// The cage density of record (phases A1–A3): 48 / 20 / 1,
+    /// 3,774 verts / 3,856 faces. The default everywhere; its
+    /// outputs are bitwise-identical to the A1/A2 record.
+    pub const CAGE: Sampling = Sampling {
+        main_ring: MAIN_RING,
+        arm_ring: ARM_RING,
+        densify_levels: DENSIFY_LEVELS,
+    };
+    /// The native ~22k density (Owner decision D2, assessment
+    /// §A4.0): densify 3 (the §5.1 axial call), arms in
+    /// proportion (30 = 72 · 20/48), angular 72 by exact
+    /// count — 22,002 verts / 22,128 faces, 6 verts under
+    /// the G3F reference's 22,008.
+    pub const D22K: Sampling = Sampling {
+        main_ring: 72,
+        arm_ring: 30,
+        densify_levels: 3,
+    };
+}
+
+/// The density profiles of record, by name.
+pub const DENSITY_PROFILES: &[(&str, Sampling)] =
+    &[("cage", Sampling::CAGE), ("d22k", Sampling::D22K)];
+
+/// The sampling a density-profile name pins, or None for a
+/// name that is not a profile of record.
+pub fn density_profile(name: &str) -> Option<Sampling> {
+    DENSITY_PROFILES
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map(|(_, s)| *s)
+}
+
+/// The profile name a sampling carries, or None if it is not
+/// a profile of record.
+pub fn profile_name(sampling: Sampling) -> Option<&'static str> {
+    DENSITY_PROFILES
+        .iter()
+        .find(|(_, s)| *s == sampling)
+        .map(|(n, _)| *n)
+}
+
+/// Rows a station table of `n` rows yields after `levels`
+/// midpoint-insertion passes: (n−1)·2^levels + 1.
+fn densified_rows(n: u64, levels: u64) -> u64 {
+    (n - 1) * (1u64 << levels) + 1
+}
+
+/// Expected (verts, faces) of a build at a sampling, derived
+/// from the station tables of record (assessment §A4.0):
+/// main rows = densified lobes + densified singles; each arm
+/// is a densified arm table. Verts = main_rows·R + 2 (sole
+/// and neck cap centres) + 2·(arm_rows·A + 2); faces =
+/// (main_rows−1)·R + 2R (the two fans) + 2·((arm_rows−1)·A
+/// + 2A).
+pub fn expected_counts(sampling: Sampling) -> (u64, u64) {
+    let main_rows = densified_rows(LOBES.len() as u64, sampling.densify_levels)
+        + densified_rows(SINGLES.len() as u64, sampling.densify_levels);
+    let arm_rows = densified_rows(ARMS.len() as u64, sampling.densify_levels);
+    let verts = main_rows * sampling.main_ring + 2 + 2 * (arm_rows * sampling.arm_ring + 2);
+    let faces = (main_rows - 1) * sampling.main_ring
+        + 2 * sampling.main_ring
+        + 2 * ((arm_rows - 1) * sampling.arm_ring + 2 * sampling.arm_ring);
+    (verts, faces)
+}
 
 /// A parameter's calibration signature: the measurement its gain
 /// is calibrated against at build time.
@@ -240,6 +323,7 @@ const REQUIRED_KEYS: &[&str] = &[
 const OPTIONAL_KEYS: &[&str] = &["extension"];
 
 const SAMPLING_KEYS: &[&str] = &[
+    "profile",
     "main_ring",
     "arm_ring",
     "densify_levels",
@@ -282,6 +366,13 @@ fn rows_json(rows: &[&[f64]]) -> Value {
 /// document: the neutral body the Python builder builds today.
 /// This is the document the A0 gate runs the validator against.
 pub fn neutral_spec() -> Value {
+    neutral_spec_s(Sampling::CAGE)
+}
+
+/// The neutral spec at a named sampling: the same document
+/// with the sampling block carrying the profile's name and
+/// constants (assessment §A4.0 — density is spec data).
+pub fn neutral_spec_s(sampling: Sampling) -> Value {
     let mut parameters = serde_json::Map::new();
     for (name, sig) in SIG_TABLE {
         let entry = match sig {
@@ -296,9 +387,11 @@ pub fn neutral_spec() -> Value {
         "units": "metres",
         "census_pin": CENSUS_PIN,
         "sampling": {
-            "main_ring": MAIN_RING,
-            "arm_ring": ARM_RING,
-            "densify_levels": DENSIFY_LEVELS,
+            "profile": profile_name(sampling)
+                .expect("neutral_spec_s takes a sampling that is a profile of record"),
+            "main_ring": sampling.main_ring,
+            "arm_ring": sampling.arm_ring,
+            "densify_levels": sampling.densify_levels,
             "arm_z": ARM_Z,
             "outline_exponent": OUTLINE_EXPONENT,
         },
@@ -491,6 +584,40 @@ pub fn validate_bab_spec(spec: &Value) -> Result<(), Vec<SpecError>> {
                         ),
                         None => err(&mut errors, &format!("$.sampling.{key}"), "missing"),
                     }
+                }
+                // Density is pinned spec data (assessment
+                // §A4.0): the block names a profile of record,
+                // and its numeric fields must equal that
+                // profile's constants.
+                match sobj.get("profile") {
+                    Some(Value::String(name)) => match density_profile(name) {
+                        Some(pinned) => {
+                            for (key, want) in [
+                                ("main_ring", pinned.main_ring),
+                                ("arm_ring", pinned.arm_ring),
+                                ("densify_levels", pinned.densify_levels),
+                            ] {
+                                if let Some(v) = sobj.get(key) {
+                                    if v.as_u64() != Some(want) {
+                                        err(
+                                            &mut errors,
+                                            &format!("$.sampling.{key}"),
+                                            &format!(
+                                                "density profile \"{name}\" pins {key} {want}"
+                                            ),
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                        None => err(
+                            &mut errors,
+                            "$.sampling.profile",
+                            &format!("unknown density profile \"{name}\""),
+                        ),
+                    },
+                    Some(_) => err(&mut errors, "$.sampling.profile", "must be a string"),
+                    None => err(&mut errors, "$.sampling.profile", "missing"),
                 }
             }
             None => err(&mut errors, "$.sampling", "must be an object"),
@@ -729,6 +856,60 @@ mod tests {
         assert!(errs.iter().any(|e| e.path == "$.dialect"), "{errs:?}");
         let foundry_shaped = json!({"character": "Mini", "torso_sections": []});
         assert!(validate_bab_spec(&foundry_shaped).is_err());
+    }
+
+    // A4: density profiles of record, their pinned counts, and
+    // the profile refusals (assessment §A4.0, control C-A4-1).
+
+    #[test]
+    fn density_profiles_carry_the_counts_of_record() {
+        assert_eq!(expected_counts(Sampling::CAGE), (3774, 3856));
+        assert_eq!(expected_counts(Sampling::D22K), (22002, 22128));
+        assert_eq!(density_profile("cage"), Some(Sampling::CAGE));
+        assert_eq!(density_profile("d22k"), Some(Sampling::D22K));
+        assert_eq!(density_profile("dense"), None);
+        assert_eq!(profile_name(Sampling::D22K), Some("d22k"));
+    }
+
+    #[test]
+    fn d22k_neutral_spec_validates() {
+        let s = neutral_spec_s(Sampling::D22K);
+        assert!(validate_bab_spec(&s).is_ok(), "{:?}", validate_bab_spec(&s));
+        assert_eq!(s["sampling"]["profile"], json!("d22k"));
+        assert_eq!(s["sampling"]["main_ring"], json!(72));
+    }
+
+    #[test]
+    fn tampered_density_block_refused_by_name() {
+        let mut s = neutral_spec_s(Sampling::D22K);
+        s["sampling"]["main_ring"] = json!(73);
+        let errs = validate_bab_spec(&s).unwrap_err();
+        assert!(
+            errs.iter().any(|e| e.path == "$.sampling.main_ring"),
+            "{errs:?}"
+        );
+    }
+
+    #[test]
+    fn unknown_density_profile_refused_by_name() {
+        let mut s = neutral_spec();
+        s["sampling"]["profile"] = json!("dense");
+        let errs = validate_bab_spec(&s).unwrap_err();
+        assert!(
+            errs.iter().any(|e| e.path == "$.sampling.profile"),
+            "{errs:?}"
+        );
+    }
+
+    #[test]
+    fn missing_density_profile_refused_by_name() {
+        let mut s = neutral_spec();
+        s["sampling"].as_object_mut().unwrap().remove("profile");
+        let errs = validate_bab_spec(&s).unwrap_err();
+        assert!(
+            errs.iter().any(|e| e.path == "$.sampling.profile"),
+            "{errs:?}"
+        );
     }
 
     #[test]
