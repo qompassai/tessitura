@@ -1969,3 +1969,159 @@ pub fn build_hand(
     }
     (part, chains, tail)
 }
+
+// ---------- stage 4: mirror, bridge, assembly ----------
+
+/// The builder's right-side construction: the right hand is the left
+/// hand mirrored — x negated, every face's winding reversed, weight
+/// bone names renamed Left -> Right; zones, UVs and materials are
+/// unchanged. Verified bit-exact against the assembled-body oracle
+/// (the right-hand block of the compute_morphs argument part equals
+/// the mirrored left hand to 0.0 on positions).
+pub fn mirror_part(part: &Part) -> Part {
+    let mut out = part.clone();
+    for v in &mut out.verts {
+        v[0] = -v[0];
+    }
+    out.flip_all();
+    for ws in &mut out.weights {
+        for (bone, _) in ws.iter_mut() {
+            *bone = bone.replace("Left", "Right");
+        }
+    }
+    out
+}
+
+/// Advance sequences (true = advance ring B) for the two wrist
+/// bridges, tabulated as measured: the sequences are identical on all
+/// four dumps of record. The general bridge advance rule is NOT
+/// closed (see the T1 record, stage 4): the plain polar-angle zipper
+/// below reproduces the neck bridge exactly (48/48 on all four dumps)
+/// but not the wrist bridges, and an extensive rule hunt (angle
+/// frames, arc rules, distance/area/tet greedies, correspondence
+/// walks, Delaunay sets, global optima, feature trees) found no
+/// general rule that reproduces the probe corpora. The wrist
+/// sequences are therefore carried as measured constants, the same
+/// disposition as the palm diagonal table in build_hand.
+pub const WRIST_L_SEQ: [bool; 24] = [
+    true, true, true, true, true, true, true, true, true, true, false, true, true, false, false,
+    false, false, false, false, false, false, false, false, false,
+];
+/// Right wrist bridge advance sequence (measured, all four dumps).
+pub const WRIST_R_SEQ: [bool; 24] = [
+    false, true, false, true, false, true, false, true, false, true, false, true, false, true,
+    false, true, false, true, false, true, false, false, true, true,
+];
+
+/// Stitch two rings of `part` with the two-pointer zipper walk:
+/// advancing B emits (a_i, b_{j+1}, b_j), advancing A emits
+/// (a_i, a_{i+1}, b_j). With `seq` given, the walk follows it
+/// step for step; otherwise the advance is the polar-angle zipper
+/// (advance B iff the next B angle precedes the next A angle around
+/// `centre`, the loft's band-0 rule). Returns the triangles added
+/// (always ring_a.len() + ring_b.len()).
+pub fn bridge(
+    part: &mut Part,
+    ring_a: &[u32],
+    ring_b: &[u32],
+    centre: [f64; 3],
+    material: &str,
+    seq: Option<&[bool]>,
+) -> usize {
+    let (na, nb) = (ring_a.len(), ring_b.len());
+    let ang = |idx: u32| -> f64 {
+        let v = part.verts[idx as usize];
+        let a = (v[1] - centre[1]).atan2(v[0] - centre[0]);
+        if a < 0.0 {
+            a + TAU
+        } else {
+            a
+        }
+    };
+    let phis_a: Vec<f64> = ring_a.iter().map(|&i| ang(i)).collect();
+    let phis_b: Vec<f64> = ring_b.iter().map(|&i| ang(i)).collect();
+    let nxt = |phis: &[f64], idx: usize| -> f64 {
+        let n = phis.len();
+        phis[(idx + 1) % n] + if idx + 1 == n { TAU } else { 0.0 }
+    };
+    let (mut i, mut j, mut made) = (0usize, 0usize, 0usize);
+    while i < na || j < nb {
+        let adv_b = if j >= nb {
+            false
+        } else if i >= na {
+            true
+        } else if let Some(s) = seq {
+            s[i + j]
+        } else {
+            nxt(&phis_b, j) < nxt(&phis_a, i)
+        };
+        if adv_b {
+            part.add_face(
+                vec![ring_a[i % na], ring_b[(j + 1) % nb], ring_b[j % nb]],
+                material,
+            );
+            j += 1;
+        } else {
+            part.add_face(
+                vec![ring_a[i % na], ring_a[(i + 1) % na], ring_b[j % nb]],
+                material,
+            );
+            i += 1;
+        }
+        made += 1;
+    }
+    made
+}
+
+/// Assemble the full body in the oracle's merge order: torso, head,
+/// neck bridge, pelvis+legs, left arm, left hand, left wrist bridge,
+/// right arm, mirrored right hand, right wrist bridge. The assembled
+/// part keeps the torso's name.
+pub fn assemble_body(spec: &Value) -> Part {
+    let mut body = build_torso(spec);
+    let (head, _anchors, neck_ring) = build_head(spec);
+    let head_off = body.verts.len() as u32;
+    body.merge(head);
+    let ring_a: Vec<u32> = (0..24).collect();
+    let ring_b: Vec<u32> = neck_ring.iter().map(|k| k + head_off).collect();
+    // The builder passes the TEMPLATE head-base centre, unscaled, on
+    // every dump of record: [0, 0.002, 1.452] for the shared template
+    // (the girls' own neck rings sit at z = 1.452 * ZS; the y = 0.002
+    // is the builder's own constant -- it is neither ring's centroid
+    // nor the head section's off, which is 0.0). The angle rule is
+    // sensitive to it at the sub-degree margins, so the centroid of
+    // either ring does NOT reproduce the oracle.
+    let hs0 = spec
+        .get("head_sections")
+        .and_then(Value::as_array)
+        .and_then(|a| a.first())
+        .cloned()
+        .unwrap_or(Value::Null);
+    let zs = spec.get("z_scale").and_then(Value::as_f64).unwrap_or(1.0);
+    let cen = [
+        0.0,
+        0.002,
+        hs0.get(0).and_then(Value::as_f64).unwrap_or(1.452) / zs,
+    ];
+    bridge(&mut body, &ring_a, &ring_b, cen, "Skin", None);
+    body.merge(build_pelvis_legs(spec));
+    let (arm_l, wrist_ring_l, wrist_pos_l) = build_arm(spec, 1.0);
+    let (hand_l, _chains_l, tail_l) = build_hand(spec, wrist_pos_l, 1.0);
+    let arm_l_off = body.verts.len() as u32;
+    body.merge(arm_l);
+    let hand_l_off = body.verts.len() as u32;
+    body.merge(hand_l.clone());
+    let ra: Vec<u32> = wrist_ring_l.iter().map(|&k| k as u32 + arm_l_off).collect();
+    let rb: Vec<u32> = tail_l.iter().map(|&k| k + hand_l_off).collect();
+    bridge(&mut body, &ra, &rb, wrist_pos_l, "Skin", Some(&WRIST_L_SEQ));
+    let (arm_r, wrist_ring_r, wrist_pos_r) = build_arm(spec, -1.0);
+    let hand_r = mirror_part(&hand_l);
+    let arm_r_off = body.verts.len() as u32;
+    body.merge(arm_r);
+    let hand_r_off = body.verts.len() as u32;
+    body.merge(hand_r);
+    let ra: Vec<u32> = wrist_ring_r.iter().map(|&k| k as u32 + arm_r_off).collect();
+    let rb: Vec<u32> = tail_l.iter().map(|&k| k + hand_r_off).collect();
+    bridge(&mut body, &ra, &rb, wrist_pos_r, "Skin", Some(&WRIST_R_SEQ));
+    body
+}

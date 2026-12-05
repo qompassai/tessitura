@@ -133,3 +133,36 @@ since expect-dump parity for the head and hands depends on them.
 The `t1-build` CLI subcommand is the measurement harness used for
 this record (spec → per-part JSON in dump format); it is tooling,
 not a build route.
+
+
+---
+
+## Inherited question from T7 tranche 3 (2026-12-04, transfer note)
+
+Appended uncommitted by the T7 tranche-3 lane; its landing rides
+tessitura's own next commit (a tessitura-side act, not a T7 push).
+
+**Physio MCP evaluation.** T7's tranche-3 remainder carried one
+open question: whether `physio_profile_validate` (over the B6
+`physio-profile` crate, format `physio-profile/1`, CLI
+`canon|check|eval`) earns an MCP server face. Under the T7 plan
+the hook was justified only if the factory surface calls the
+physio evaluator in-line. The factory's permanent home is
+tessitura (Owner ruling 2026-12-04 12:08 PT), so the question
+moves with it: **does tessitura's factory call the physio hook
+in-line?** That is a tessitura-side design input for the tranche
+planning after T1/T2. Until it is answered yes, the B6 CLI
+remains the surface of record and no MCP face is built. Full
+disposition: `~/workspace/pure-onyx-audit-20261204/T7-TRANCHE3-RECORD.md`.
+
+**Amendment — question ANSWERED (Owner ruling 2026-12-04 13:53 PT).**
+The question above is closed: the physio MCP face
+(`physio_profile_validate`) and the in-line factory hook are IN
+tessitura T2's scope by Owner ruling, under the need-evidence
+caveat (the demonstrated-need trigger the note above waits for is
+suspended for capabilities in pipelines not yet runnable
+end-to-end). Source: need-evidence sweep candidate 1,
+~/workspace/need-evidence-sweep-20261204/SWEEP.md. The build
+executes when T2 is commissioned; T1's remainder remains the
+order of record ahead of it. This amendment rides the same
+uncommitted state as the note it amends.

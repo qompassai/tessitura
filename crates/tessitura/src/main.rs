@@ -192,6 +192,7 @@ fn cmd_t1_build(spec_path: &str, out_path: &str) {
         "hand_chains_l": hand_chains_l, "hand_chains_r": hand_chains_r,
         "hand_tail_l": hand_tail_l, "hand_tail_r": hand_tail_r,
         "head": dump(&head), "anchors": anchors,
+        "body": dump(&tessitura_core::geometry::assemble_body(&scaled)),
     });
     std::fs::write(out_path, serde_json::to_string(&out).expect("json")).expect("write out");
     println!("wrote {out_path}");
