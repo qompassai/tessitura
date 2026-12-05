@@ -1,0 +1,710 @@
+{
+ "colors": [
+  {
+   "estate_targets": [],
+   "hex": "#009296",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    0,
+    146,
+    150
+   ],
+   "source_value": 0
+  },
+  {
+   "estate_targets": [],
+   "hex": "#1C76D0",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    28,
+    118,
+    208
+   ],
+   "source_value": 17
+  },
+  {
+   "estate_targets": [],
+   "hex": "#2C80CB",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    44,
+    128,
+    203
+   ],
+   "source_value": 9
+  },
+  {
+   "estate_targets": [],
+   "hex": "#4155B6",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    65,
+    85,
+    182
+   ],
+   "source_value": 0
+  },
+  {
+   "estate_targets": [],
+   "hex": "#607E4B",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    96,
+    126,
+    75
+   ],
+   "source_value": 0
+  },
+  {
+   "estate_targets": [],
+   "hex": "#999999",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    153,
+    153,
+    153
+   ],
+   "source_value": 0
+  },
+  {
+   "estate_targets": [],
+   "hex": "#A30708",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    163,
+    7,
+    8
+   ],
+   "source_value": 0
+  },
+  {
+   "estate_targets": [],
+   "hex": "#A4C911",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    164,
+    201,
+    17
+   ],
+   "source_value": 0
+  },
+  {
+   "estate_targets": [],
+   "hex": "#A7D6D6",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    167,
+    214,
+    214
+   ],
+   "source_value": 0
+  },
+  {
+   "estate_targets": [],
+   "hex": "#AE8682",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    174,
+    134,
+    130
+   ],
+   "source_value": 15
+  },
+  {
+   "estate_targets": [],
+   "hex": "#B892C5",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    184,
+    146,
+    197
+   ],
+   "source_value": 0
+  },
+  {
+   "estate_targets": [],
+   "hex": "#BA3B45",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    186,
+    59,
+    69
+   ],
+   "source_value": 0
+  },
+  {
+   "estate_targets": [],
+   "hex": "#C0D3D2",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    192,
+    211,
+    210
+   ],
+   "source_value": 0
+  },
+  {
+   "estate_targets": [],
+   "hex": "#C78407",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    199,
+    132,
+    7
+   ],
+   "source_value": 0
+  },
+  {
+   "estate_targets": [],
+   "hex": "#CCBAD2",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    204,
+    186,
+    210
+   ],
+   "source_value": 0
+  },
+  {
+   "estate_targets": [],
+   "hex": "#D3CEC2",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    211,
+    206,
+    194
+   ],
+   "source_value": 0
+  },
+  {
+   "estate_targets": [],
+   "hex": "#D3CEC7",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    211,
+    206,
+    199
+   ],
+   "source_value": 0
+  },
+  {
+   "estate_targets": [],
+   "hex": "#D8AC00",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    216,
+    172,
+    0
+   ],
+   "source_value": 0
+  },
+  {
+   "estate_targets": [],
+   "hex": "#D9A404",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    217,
+    164,
+    4
+   ],
+   "source_value": 0
+  },
+  {
+   "estate_targets": [],
+   "hex": "#DA346E",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    218,
+    52,
+    110
+   ],
+   "source_value": 0
+  },
+  {
+   "estate_targets": [],
+   "hex": "#E6D6BD",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    230,
+    214,
+    189
+   ],
+   "source_value": 0
+  },
+  {
+   "estate_targets": [],
+   "hex": "#F9C19D",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    249,
+    193,
+    157
+   ],
+   "source_value": 0
+  },
+  {
+   "estate_targets": [],
+   "hex": "#FCCB0A",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    252,
+    203,
+    10
+   ],
+   "source_value": 9
+  },
+  {
+   "estate_targets": [],
+   "hex": "#FE9D1E",
+   "mapping_tier": "partial",
+   "note": "Generator colours are an unnamed swatch table (hex -> integer palette value, carried as data). The value and RGB triple carry into the foundry palette's value space, but the source names no palette slot, so no foundry palette key is assigned.",
+   "rgb": [
+    254,
+    157,
+    30
+   ],
+   "source_value": 3
+  }
+ ],
+ "coverage": {
+  "all_entries": {
+   "clean": 6,
+   "none": 23,
+   "partial": 32,
+   "total": 61
+  },
+  "color_entries": {
+   "clean": 0,
+   "none": 0,
+   "partial": 24,
+   "total": 24
+  },
+  "gender_field": {
+   "mapping_tier": "partial",
+   "total": 1
+  },
+  "offset_entries": {
+   "clean": 0,
+   "none": 18,
+   "partial": 0,
+   "total": 18
+  },
+  "pattern_entries": {
+   "clean": 6,
+   "none": 5,
+   "partial": 8,
+   "total": 19
+  },
+  "pattern_entries_set": {
+   "clean": 6,
+   "none": 2,
+   "partial": 3,
+   "total": 11
+  },
+  "pattern_entries_unset": {
+   "clean": 0,
+   "none": 3,
+   "partial": 5,
+   "total": 8
+  }
+ },
+ "format": "rpgmaker-generator-preset/estate-1",
+ "offsets": [
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "Per-part 2D sprite offsets have no estate counterpart: the estate character is 3D geometry and no vocabulary carries a per-part sprite-offset slot (the panel mouth-shift group is a mouth morph function, not a part-offset table). Values are carried as data.",
+   "source_category": "face",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "Per-part 2D sprite offsets have no estate counterpart: the estate character is 3D geometry and no vocabulary carries a per-part sprite-offset slot (the panel mouth-shift group is a mouth morph function, not a part-offset table). Values are carried as data.",
+   "source_category": "fronthair",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "Per-part 2D sprite offsets have no estate counterpart: the estate character is 3D geometry and no vocabulary carries a per-part sprite-offset slot (the panel mouth-shift group is a mouth morph function, not a part-offset table). Values are carried as data.",
+   "source_category": "rearhair",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "Per-part 2D sprite offsets have no estate counterpart: the estate character is 3D geometry and no vocabulary carries a per-part sprite-offset slot (the panel mouth-shift group is a mouth morph function, not a part-offset table). Values are carried as data.",
+   "source_category": "beard",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "Per-part 2D sprite offsets have no estate counterpart: the estate character is 3D geometry and no vocabulary carries a per-part sprite-offset slot (the panel mouth-shift group is a mouth morph function, not a part-offset table). Values are carried as data.",
+   "source_category": "ears",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "Per-part 2D sprite offsets have no estate counterpart: the estate character is 3D geometry and no vocabulary carries a per-part sprite-offset slot (the panel mouth-shift group is a mouth morph function, not a part-offset table). Values are carried as data.",
+   "source_category": "eyes",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "Per-part 2D sprite offsets have no estate counterpart: the estate character is 3D geometry and no vocabulary carries a per-part sprite-offset slot (the panel mouth-shift group is a mouth morph function, not a part-offset table). Values are carried as data.",
+   "source_category": "eyebrows",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "Per-part 2D sprite offsets have no estate counterpart: the estate character is 3D geometry and no vocabulary carries a per-part sprite-offset slot (the panel mouth-shift group is a mouth morph function, not a part-offset table). Values are carried as data.",
+   "source_category": "nose",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "Per-part 2D sprite offsets have no estate counterpart: the estate character is 3D geometry and no vocabulary carries a per-part sprite-offset slot (the panel mouth-shift group is a mouth morph function, not a part-offset table). Values are carried as data.",
+   "source_category": "mouth",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "Per-part 2D sprite offsets have no estate counterpart: the estate character is 3D geometry and no vocabulary carries a per-part sprite-offset slot (the panel mouth-shift group is a mouth morph function, not a part-offset table). Values are carried as data.",
+   "source_category": "facialmark",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "Per-part 2D sprite offsets have no estate counterpart: the estate character is 3D geometry and no vocabulary carries a per-part sprite-offset slot (the panel mouth-shift group is a mouth morph function, not a part-offset table). Values are carried as data.",
+   "source_category": "beastears",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "Per-part 2D sprite offsets have no estate counterpart: the estate character is 3D geometry and no vocabulary carries a per-part sprite-offset slot (the panel mouth-shift group is a mouth morph function, not a part-offset table). Values are carried as data.",
+   "source_category": "tail",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "Per-part 2D sprite offsets have no estate counterpart: the estate character is 3D geometry and no vocabulary carries a per-part sprite-offset slot (the panel mouth-shift group is a mouth morph function, not a part-offset table). Values are carried as data.",
+   "source_category": "wing",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "Per-part 2D sprite offsets have no estate counterpart: the estate character is 3D geometry and no vocabulary carries a per-part sprite-offset slot (the panel mouth-shift group is a mouth morph function, not a part-offset table). Values are carried as data.",
+   "source_category": "clothing",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "Per-part 2D sprite offsets have no estate counterpart: the estate character is 3D geometry and no vocabulary carries a per-part sprite-offset slot (the panel mouth-shift group is a mouth morph function, not a part-offset table). Values are carried as data.",
+   "source_category": "cloak",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "Per-part 2D sprite offsets have no estate counterpart: the estate character is 3D geometry and no vocabulary carries a per-part sprite-offset slot (the panel mouth-shift group is a mouth morph function, not a part-offset table). Values are carried as data.",
+   "source_category": "acca",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "Per-part 2D sprite offsets have no estate counterpart: the estate character is 3D geometry and no vocabulary carries a per-part sprite-offset slot (the panel mouth-shift group is a mouth morph function, not a part-offset table). Values are carried as data.",
+   "source_category": "accb",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "Per-part 2D sprite offsets have no estate counterpart: the estate character is 3D geometry and no vocabulary carries a per-part sprite-offset slot (the panel mouth-shift group is a mouth morph function, not a part-offset table). Values are carried as data.",
+   "source_category": "glasses",
+   "x": 0,
+   "y": 0
+  }
+ ],
+ "parts": [
+  {
+   "estate_targets": [
+    "bab:SIG-51",
+    "partition:neck-skin",
+    "foundry:palette.Skin"
+   ],
+   "mapping_tier": "partial",
+   "note": "Estate body is parametric (BaB 51 SIG parameters + foundry sections), not a discrete body-pattern slot; the skin region is carried by the neck-skin partition class.",
+   "pattern_id": "p01",
+   "set": true,
+   "source_category": "body"
+  },
+  {
+   "estate_targets": [
+    "foundry:face",
+    "foundry:face2",
+    "partition:face-base"
+   ],
+   "mapping_tier": "partial",
+   "note": "Estate face is geometry parameters (foundry face 8 keys + face2 41 keys) over the face-base partition; no discrete face-pattern slot.",
+   "pattern_id": "p01",
+   "set": true,
+   "source_category": "face"
+  },
+  {
+   "estate_targets": [
+    "foundry:hair_style",
+    "partition:hair-and-shell",
+    "foundry:palette.Hair",
+    "foundry:palette.HairShine"
+   ],
+   "mapping_tier": "clean",
+   "note": "Foundry hair_style slot + hair-and-shell partition class carry the front-hair part and its colours.",
+   "pattern_id": "p16",
+   "set": true,
+   "source_category": "fronthair"
+  },
+  {
+   "estate_targets": [
+    "foundry:hair_style",
+    "partition:hair-and-shell"
+   ],
+   "mapping_tier": "partial",
+   "note": "Estate hair is a single hair_style / one hair mesh; the generator's front/rear split is merged.",
+   "pattern_id": "p01",
+   "set": true,
+   "source_category": "rearhair"
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "No beard slot, channel, partition class, or parameter in any of the four vocabularies.",
+   "pattern_id": null,
+   "set": false,
+   "source_category": "beard"
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "No ear part slot or parameter family in any of the four vocabularies; ears exist only as undifferentiated head geometry in the foundry builder.",
+   "pattern_id": "p01",
+   "set": true,
+   "source_category": "ears"
+  },
+  {
+   "estate_targets": [
+    "panel:eye-lid",
+    "panel:gaze",
+    "panel:pupil",
+    "partition:eye-assembly",
+    "foundry:palette.Iris",
+    "foundry:palette.Pupil",
+    "foundry:palette.Sclera"
+   ],
+   "mapping_tier": "clean",
+   "note": "Dedicated eye channel families (eye-lid/gaze/pupil groups), the eye-assembly partition class, and the Iris/Pupil/Sclera palette keys.",
+   "pattern_id": "p01",
+   "set": true,
+   "source_category": "eyes"
+  },
+  {
+   "estate_targets": [
+    "panel:brow",
+    "partition:brow-lash",
+    "foundry:palette.Brow"
+   ],
+   "mapping_tier": "clean",
+   "note": "Dedicated brow channel family (Fac_Ebr_*), the brow-lash partition class, and the Brow palette key.",
+   "pattern_id": "p10",
+   "set": true,
+   "source_category": "eyebrows"
+  },
+  {
+   "estate_targets": [
+    "foundry:face2.nose_depth",
+    "foundry:face2.nose_side_carve",
+    "foundry:face2.nose_sig",
+    "foundry:face2.nose_z",
+    "foundry:face2.nostril_depth",
+    "foundry:face2.tip_depth",
+    "foundry:face2.tip_sig",
+    "foundry:face2.tip_under",
+    "foundry:face2.tip_z"
+   ],
+   "mapping_tier": "clean",
+   "note": "Dedicated nose parameter family in foundry face2 (bridge/tip/nostril keys).",
+   "pattern_id": "p01",
+   "set": true,
+   "source_category": "nose"
+  },
+  {
+   "estate_targets": [
+    "panel:mouth-viseme",
+    "panel:mouth-shape",
+    "panel:mouth-corner-kit",
+    "panel:mouth-shift",
+    "partition:mouth-interior-teeth",
+    "partition:mouth-line"
+   ],
+   "mapping_tier": "clean",
+   "note": "Dedicated mouth channel families (viseme/shape/corner-kit/shift groups) and the mouth partition classes.",
+   "pattern_id": "p01",
+   "set": true,
+   "source_category": "mouth"
+  },
+  {
+   "estate_targets": [
+    "foundry:freckles",
+    "foundry:palette.Freckle"
+   ],
+   "mapping_tier": "partial",
+   "note": "Only the freckle mark is carried estate-side (foundry freckles flag + Freckle palette key); no generic facial-mark slot.",
+   "pattern_id": null,
+   "set": false,
+   "source_category": "facialmark"
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "No beast-ear part in any of the four vocabularies.",
+   "pattern_id": "p03",
+   "set": true,
+   "source_category": "beastears"
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "No tail part in any of the four vocabularies.",
+   "pattern_id": null,
+   "set": false,
+   "source_category": "tail"
+  },
+  {
+   "estate_targets": [],
+   "mapping_tier": "none",
+   "note": "No wing part in any of the four vocabularies.",
+   "pattern_id": null,
+   "set": false,
+   "source_category": "wing"
+  },
+  {
+   "estate_targets": [
+    "foundry:garment1",
+    "foundry:garment2",
+    "partition:garment-accessory"
+   ],
+   "mapping_tier": "clean",
+   "note": "Foundry garment1/garment2 blocks (bodice/top/sleeves/skirt/jewellery) + the garment-accessory partition class.",
+   "pattern_id": "p04",
+   "set": true,
+   "source_category": "clothing"
+  },
+  {
+   "estate_targets": [
+    "foundry:garment1",
+    "foundry:garment2",
+    "partition:garment-accessory"
+   ],
+   "mapping_tier": "partial",
+   "note": "No cloak-specific slot; a cloak merges into the garment blocks / garment-accessory partition class.",
+   "pattern_id": null,
+   "set": false,
+   "source_category": "cloak"
+  },
+  {
+   "estate_targets": [
+    "partition:garment-accessory",
+    "foundry:garment1.jewellery",
+    "foundry:garment2.jewellery"
+   ],
+   "mapping_tier": "partial",
+   "note": "Accessories ride the garment-accessory partition class; the only named foundry accessory subslot is jewellery. No acca-specific slot.",
+   "pattern_id": null,
+   "set": false,
+   "source_category": "acca"
+  },
+  {
+   "estate_targets": [
+    "partition:garment-accessory",
+    "foundry:garment1.jewellery",
+    "foundry:garment2.jewellery"
+   ],
+   "mapping_tier": "partial",
+   "note": "As acca: no second accessory slot estate-side.",
+   "pattern_id": null,
+   "set": false,
+   "source_category": "accb"
+  },
+  {
+   "estate_targets": [
+    "partition:garment-accessory"
+   ],
+   "mapping_tier": "partial",
+   "note": "The subject partition vocabulary names a lenses partition inside garment-accessory, but the estate carriage is NOT CARRIED (partition-vocabulary gap G-PART-6); no foundry glasses slot.",
+   "pattern_id": null,
+   "set": false,
+   "source_category": "glasses"
+  }
+ ],
+ "source": {
+  "file": "GAKUENTYOU.json",
+  "gender": "female",
+  "gender_mapping_tier": "partial",
+  "gender_note": "Carried as data. The foundry spec format has no gender field; the BaB SIG parameter space is female-bodied.",
+  "identity": "CharacterGeneratorSettings",
+  "sha256": "36130288959beaf36ef5e637996c751a7872a35d2a5692deadf1f058eae8f620",
+  "version": "2.0.0"
+ }
+}
