@@ -130,6 +130,39 @@ pub struct BabBody {
     pub wall: Vec<[f64; 19]>,
 }
 
+/// The per-vertex construction channels the parameter rules
+/// read (the builder's meta `M`), exposed at A2: part and
+/// side classification, the local section axis and radius,
+/// and the front/back/bust/glute field weights. Every
+/// channel is a function of the pre-bump loft position,
+/// exactly as the builder of record computes them.
+#[derive(Debug, Clone)]
+pub struct BabMeta {
+    /// Component per vertex: 0 main loft, 1 left arm, 2 right arm.
+    pub part: Vec<i32>,
+    /// Side per vertex as a float (-1, 0, +1), the builder's
+    /// own representation.
+    pub side: Vec<f64>,
+    /// Local section centre x per vertex.
+    pub ax: Vec<f64>,
+    /// Local section centre y per vertex.
+    pub ay: Vec<f64>,
+    /// Local section y-radius per vertex.
+    pub bsec: Vec<f64>,
+    /// Front surface field (main loft only, 0 elsewhere).
+    pub front_w: Vec<f64>,
+    /// Back surface field (main loft only, 0 elsewhere).
+    pub back_w: Vec<f64>,
+    /// Bust bump field (main loft only, 0 elsewhere).
+    pub bust_w: Vec<f64>,
+    /// Glute bump field (main loft only, 0 elsewhere).
+    pub glute_w: Vec<f64>,
+    /// UV u per vertex.
+    pub u: Vec<f64>,
+    /// UV v per vertex.
+    pub v: Vec<f64>,
+}
+
 fn s01(t: f64) -> f64 {
     let t = t.clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
@@ -472,8 +505,17 @@ fn build_loft(tables: &BabTables) -> RawLoft {
 
 /// The bust/glute bump shaping: authored forms applied to the
 /// main-loft points through the front/back section fields.
-fn apply_bump_shaping(loft: &mut RawLoft) {
+/// Returns the four field-weight channels (front, back, bust,
+/// glute) as computed on the pre-bump positions — the
+/// parameter rules read them as meta channels (A2).
+fn apply_bump_shaping(loft: &mut RawLoft) -> [Vec<f64>; 4] {
     let n = loft.verts.len();
+    let mut fields = [
+        Vec::with_capacity(n),
+        Vec::with_capacity(n),
+        Vec::with_capacity(n),
+        Vec::with_capacity(n),
+    ];
     for i in 0..n {
         let [x, y, z] = loft.verts[i];
         let main = loft.meta.part[i] == 0;
@@ -486,11 +528,16 @@ fn apply_bump_shaping(loft: &mut RawLoft) {
         let bust_w = (-(qx * qx)).exp() * gz(z, 1.295, 0.08) * front_w.powf(1.5) * m;
         let qg = (x.abs() - 0.085) / 0.062;
         let glute_w = (-(qg * qg)).exp() * gz(z, 0.925, 0.065) * back_w.powf(1.5) * m;
+        fields[0].push(front_w);
+        fields[1].push(back_w);
+        fields[2].push(bust_w);
+        fields[3].push(glute_w);
         let mut y = y;
         y -= 0.04 * bust_w;
         y += 0.018 * glute_w;
         loft.verts[i][1] = y;
     }
+    fields
 }
 
 /// Signed volume over one component's faces, fan-triangulated
@@ -620,8 +667,17 @@ fn build_weights(verts: &[[f64; 3]], meta: &Meta) -> Vec<[f64; 19]> {
 /// `Part` surface (zones from the builder's component names,
 /// full weight pairs in bone-table order).
 pub fn build_bab_body(tables: &BabTables) -> BabBody {
+    build_bab_body_and_meta(tables).0
+}
+
+/// The same build, also returning the meta channels the
+/// parameter rules read ([`BabMeta`]). The body is built by
+/// the identical path as [`build_bab_body`]; the meta is a
+/// read-only by-product of the construction, not a second
+/// build.
+pub fn build_bab_body_and_meta(tables: &BabTables) -> (BabBody, BabMeta) {
     let mut loft = build_loft(tables);
-    apply_bump_shaping(&mut loft);
+    let [front_w, back_w, bust_w, glute_w] = apply_bump_shaping(&mut loft);
     fix_winding(&mut loft);
     let wall = build_weights(&loft.verts, &loft.meta);
 
@@ -643,7 +699,20 @@ pub fn build_bab_body(tables: &BabTables) -> BabBody {
     for face in &loft.faces {
         part.add_face(face.clone(), "Skin");
     }
-    BabBody { part, wall }
+    let meta = BabMeta {
+        part: loft.meta.part.clone(),
+        side: loft.meta.side.iter().map(|&s| s as f64).collect(),
+        ax: loft.meta.ax.clone(),
+        ay: loft.meta.ay.clone(),
+        bsec: loft.meta.bsec.clone(),
+        front_w,
+        back_w,
+        bust_w,
+        glute_w,
+        u: loft.meta.u.clone(),
+        v: loft.meta.v.clone(),
+    };
+    (BabBody { part, wall }, meta)
 }
 
 /// The neutral body at the frozen tables of record.
