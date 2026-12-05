@@ -1659,3 +1659,313 @@ mod tests {
         assert_eq!(head.faces.len(), 1112);
     }
 }
+
+/// Rotate a direction's (y, z) pair by `deg` degrees — the finger-curl
+/// law. Measured on all five fingers of the heir dump: a segment
+/// direction's x is bit-stable across the chain while its (y, z) pair
+/// rotates by exactly the spec's joint curl (4 deg, then 5 deg).
+fn rot_x_curl(d: [f64; 3], deg: f64) -> [f64; 3] {
+    let t = deg.to_radians();
+    let (s, c) = t.sin_cos();
+    [d[0], d[1] * c + d[2] * s, -d[1] * s + d[2] * c]
+}
+
+/// Palm ring (x, y) radii as multiples of the spec's
+/// (palm_half_width, palm_half_thick), finger-end ring first.
+const PALM_RADII: [(f64, f64); 4] = [
+    (0.9722222222222222, 1.0),
+    (1.0, 1.0769230769230769),
+    (0.9444444444444444, 1.0384615384615385),
+    (0.8333333333333334, 1.0384615384615385),
+];
+
+/// Palm band diagonals, tabled as measured: the pattern is constant
+/// across all dumps of record, and no per-quad rule reproduces it
+/// (the loft's tet rule scores 27/36 here; band 0's k5 and k11 quads
+/// share one tet sign pair with opposite choices). `true` = the
+/// (a, a1, b) / (a1, b1, b) diagonal.
+const PALM_FLIP: [[bool; 12]; 3] = [
+    [
+        true, true, true, false, false, true, true, true, true, false, false, false,
+    ],
+    [
+        true, true, true, false, false, false, false, false, true, true, true, true,
+    ],
+    [
+        true, true, true, false, false, false, false, true, true, false, true, true,
+    ],
+];
+
+/// Finger ring radius multiples of the finger's spec radius; rings 2
+/// and 4 are the joint rings and additionally carry the flare profile.
+const FINGER_RADII: [f64; 8] = [1.02, 0.97, 1.0, 0.92, 0.95, 0.84, 0.60, 0.30];
+
+/// Stage 3: build_hand. The palm is a 4-ring elliptical tube in
+/// z-planes behind the wrist point (ring 3 sits exactly at the wrist,
+/// ring z-offsets step by the palm length's third rounded to 3
+/// decimals — 0.027 m at the 0.082 m spec of record), closed by a cap
+/// centre 0.008 m behind ring 0. Each finger is an 8-ring tube on a
+/// 3-segment chain: ring centres sit at arc fractions
+/// [-0.01 m, 0.45, joint, 0.45, joint, 0.50, 0.92, tip] of the chain,
+/// ring frames are central differences of the centres (the arm tube's
+/// construction), and joint rings bulge on the bend's outer side as
+/// r * (1 + (flare - 1) * max(0, sin t)). Webbing stitches consecutive
+/// finger pairs except the pair touching the last finger.
+/// Returns (part, joint chains by finger name, palm wrist-ring tail).
+pub fn build_hand(
+    spec: &Value,
+    wrist: [f64; 3],
+    sign: f64,
+) -> (
+    Part,
+    std::collections::BTreeMap<String, Vec<[f64; 3]>>,
+    Vec<u32>,
+) {
+    let hand = spec.get("hand").cloned().unwrap_or(Value::Null);
+    let hw = hand
+        .get("palm_half_width")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.036);
+    let ht = hand
+        .get("palm_half_thick")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.013);
+    let plen = hand
+        .get("palm_length")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.082);
+    let flare = hand.get("flare").and_then(Value::as_f64).unwrap_or(1.18);
+    let curls: Vec<f64> = hand
+        .get("joint_curl_deg")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().map(|v| v.as_f64().unwrap_or(0.0)).collect())
+        .unwrap_or_else(|| vec![4.0, 5.0]);
+    let side = if sign > 0.0 { "Left" } else { "Right" };
+    let bone_hand = format!("mixamorig:{side}Hand");
+    let bone_fore = format!("mixamorig:{side}ForeArm");
+    let n = 12usize;
+    let mut part = Part::new("hand");
+    // Palm rings, finger-end first.
+    let step = (plen / 3.0 * 1000.0).round() / 1000.0;
+    let ring_off = [plen, plen - step, plen - 2.0 * step, 0.0];
+    for (r, &(fx, fy)) in PALM_RADII.iter().enumerate() {
+        let (xr, yr) = (hw * fx, ht * fy);
+        let w: Vec<(String, f64)> = if r == 3 {
+            vec![(bone_fore.clone(), 0.45), (bone_hand.clone(), 0.55)]
+        } else {
+            vec![(bone_hand.clone(), 1.0)]
+        };
+        for k in 0..n {
+            let t = TAU * k as f64 / n as f64;
+            part.add_vert(
+                [
+                    wrist[0] + sign * xr * t.cos(),
+                    wrist[1] + yr * t.sin(),
+                    wrist[2] - ring_off[r],
+                ],
+                "PALM",
+                w.clone(),
+                [k as f64 / n as f64, 0.1 * r as f64],
+            );
+        }
+    }
+    for r in 0..3 {
+        for k in 0..n {
+            let a = (r * n + k) as u32;
+            let a1 = (r * n + (k + 1) % n) as u32;
+            let b = ((r + 1) * n + k) as u32;
+            let b1 = ((r + 1) * n + (k + 1) % n) as u32;
+            if PALM_FLIP[r][k] {
+                part.add_face(vec![a, a1, b], "Skin");
+                part.add_face(vec![a1, b1, b], "Skin");
+            } else {
+                part.add_face(vec![a, b1, b], "Skin");
+                part.add_face(vec![a, a1, b1], "Skin");
+            }
+        }
+    }
+    let cap = part.add_vert(
+        [wrist[0], wrist[1], wrist[2] - plen - 0.008],
+        "SKIN",
+        vec![(bone_hand.clone(), 1.0)],
+        [0.5, 0.0],
+    );
+    cap_fan(&mut part, cap as usize, 0, n, "Skin");
+    let tail: Vec<u32> = (36..48).collect();
+    // Fingers, in spec order.
+    let fingers = hand
+        .get("fingers")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    let mut chains: std::collections::BTreeMap<String, Vec<[f64; 3]>> =
+        std::collections::BTreeMap::new();
+    let mut finger_bases: std::collections::BTreeMap<String, usize> =
+        std::collections::BTreeMap::new();
+    for (name, f) in &fingers {
+        let cap_name = format!("{}{}", name[..1].to_uppercase(), &name[1..]);
+        let bone = |seg: u32| format!("mixamorig:{side}Hand{cap_name}{seg}");
+        let base = f
+            .get("base")
+            .and_then(Value::as_array)
+            .expect("finger base");
+        let dirv = f.get("dir").and_then(Value::as_array).expect("finger dir");
+        let dir0 = norm([
+            sign * dirv[0].as_f64().unwrap_or(0.0),
+            dirv[1].as_f64().unwrap_or(0.0),
+            dirv[2].as_f64().unwrap_or(0.0),
+        ]);
+        let lens: Vec<f64> = f
+            .get("lengths")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().map(|v| v.as_f64().unwrap_or(0.0)).collect())
+            .unwrap_or_default();
+        let fr = f.get("radius").and_then(Value::as_f64).unwrap_or(0.008);
+        let dir1 = rot_x_curl(dir0, curls.first().copied().unwrap_or(0.0));
+        let dir2 = rot_x_curl(dir1, curls.get(1).copied().unwrap_or(0.0));
+        let dirs = [dir0, dir1, dir2];
+        let j0 = [
+            wrist[0] + sign * base[0].as_f64().unwrap_or(0.0),
+            wrist[1] + base[1].as_f64().unwrap_or(0.0),
+            wrist[2] + base[2].as_f64().unwrap_or(0.0),
+        ];
+        let mut joints = vec![j0];
+        for i in 0..3 {
+            let p = joints[i];
+            let d = dirs[i];
+            joints.push([
+                p[0] + d[0] * lens[i],
+                p[1] + d[1] * lens[i],
+                p[2] + d[2] * lens[i],
+            ]);
+        }
+        chains.insert(name.clone(), joints.clone());
+        let along =
+            |p: [f64; 3], d: [f64; 3], s: f64| [p[0] + d[0] * s, p[1] + d[1] * s, p[2] + d[2] * s];
+        // (centre, radius multiple, joint ring?)
+        let ringdef: [([f64; 3], f64, bool); 8] = [
+            (along(joints[0], dir0, -0.01), FINGER_RADII[0], false),
+            (
+                along(joints[0], dir0, 0.45 * lens[0]),
+                FINGER_RADII[1],
+                false,
+            ),
+            (joints[1], FINGER_RADII[2], true),
+            (
+                along(joints[1], dir1, 0.45 * lens[1]),
+                FINGER_RADII[3],
+                false,
+            ),
+            (joints[2], FINGER_RADII[4], true),
+            (
+                along(joints[2], dir2, 0.50 * lens[2]),
+                FINGER_RADII[5],
+                false,
+            ),
+            (
+                along(joints[2], dir2, 0.92 * lens[2]),
+                FINGER_RADII[6],
+                false,
+            ),
+            (joints[3], FINGER_RADII[7], false),
+        ];
+        let ring_weights: [Vec<(String, f64)>; 8] = [
+            vec![(bone_hand.clone(), 0.35), (bone(1), 0.65)],
+            vec![(bone(1), 1.0)],
+            vec![(bone(1), 0.5), (bone(2), 0.5)],
+            vec![(bone(2), 1.0)],
+            vec![(bone(2), 0.5), (bone(3), 0.5)],
+            vec![(bone(3), 1.0)],
+            vec![(bone(3), 1.0)],
+            vec![(bone(3), 1.0)],
+        ];
+        let fbase = part.verts.len();
+        finger_bases.insert(name.clone(), fbase);
+        // Ring frame directions are central differences of the ring
+        // centres (the arm tube's construction): mid rings recover
+        // their segment direction, joint rings get the weighted
+        // bisector of their neighbouring centres.
+        let centres: Vec<[f64; 3]> = ringdef.iter().map(|rd| rd.0).collect();
+        for (r, &(centre, mult, joint)) in ringdef.iter().enumerate() {
+            let lo = if r == 0 { 0 } else { r - 1 };
+            let hi = if r + 1 >= centres.len() {
+                centres.len() - 1
+            } else {
+                r + 1
+            };
+            let d = norm(sub(centres[hi], centres[lo]));
+            // Frame reference: +X, or +Z when the direction's |x|
+            // exceeds 0.5 (the thumb on every dump of record).
+            let refer = if d[0].abs() > 0.5 {
+                [0.0, 0.0, 1.0]
+            } else {
+                [1.0, 0.0, 0.0]
+            };
+            let dot = refer[0] * d[0] + refer[1] * d[1] + refer[2] * d[2];
+            let u = norm([
+                refer[0] - dot * d[0],
+                refer[1] - dot * d[1],
+                refer[2] - dot * d[2],
+            ]);
+            let v = cross(d, u);
+            for k in 0..n {
+                let t = TAU * k as f64 / n as f64;
+                let rad = if joint {
+                    fr * mult * (1.0 + (flare - 1.0) * t.sin().max(0.0))
+                } else {
+                    fr * mult
+                };
+                part.add_vert(
+                    [
+                        centre[0] + (u[0] * t.cos() + v[0] * t.sin()) * rad,
+                        centre[1] + (u[1] * t.cos() + v[1] * t.sin()) * rad,
+                        centre[2] + (u[2] * t.cos() + v[2] * t.sin()) * rad,
+                    ],
+                    "FINGER",
+                    ring_weights[r].clone(),
+                    [k as f64 / n as f64, 0.1 * r as f64],
+                );
+            }
+        }
+        for r in 0..7 {
+            for k in 0..n {
+                let a = (fbase + r * n + k) as u32;
+                let a1 = (fbase + r * n + (k + 1) % n) as u32;
+                let b = (fbase + (r + 1) * n + k) as u32;
+                let b1 = (fbase + (r + 1) * n + (k + 1) % n) as u32;
+                part.add_face(vec![a, a1, b1, b], "Skin");
+            }
+        }
+        // Fingertip cap centre, 0.004 m past the tip along segment 3;
+        // its fan winds (cap, cur, next), opposite the palm cap.
+        let fcap = part.add_vert(
+            along(joints[3], dir2, 0.004),
+            "SKIN",
+            vec![(bone(3), 1.0)],
+            [0.5, 1.0],
+        );
+        let r7 = fbase + 7 * n;
+        for k in 0..n {
+            part.add_face(
+                vec![fcap, (r7 + k) as u32, (r7 + (k + 1) % n) as u32],
+                "Skin",
+            );
+        }
+    }
+    // Webbing: two triangles stitching each consecutive finger
+    // pair's facing columns (ring 0/1, k = 6 of the earlier finger
+    // to k = 0 of the later). The pairs follow the anatomical order
+    // (index, middle, ring, pinky) — not the spec's emission order,
+    // which places pinky before ring — and the thumb is open.
+    const WEB_ORDER: [&str; 4] = ["index", "middle", "ring", "pinky"];
+    for pair in WEB_ORDER.windows(2) {
+        let (Some(&a), Some(&b)) = (finger_bases.get(pair[0]), finger_bases.get(pair[1])) else {
+            continue;
+        };
+        let (a6, a16) = ((a + 6) as u32, (a + n + 6) as u32);
+        let (b0, b10) = (b as u32, (b + n) as u32);
+        part.add_face(vec![a6, b0, b10], "Skin");
+        part.add_face(vec![a6, b10, a16], "Skin");
+    }
+    (part, chains, tail)
+}

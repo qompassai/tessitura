@@ -169,8 +169,12 @@ fn cmd_t1_build(spec_path: &str, out_path: &str) {
     let pelvis = tessitura_core::geometry::build_pelvis_legs(&scaled);
     let head_loft = tessitura_core::geometry::build_head_loft(&scaled);
     let (head, anchors, _neck) = tessitura_core::geometry::build_head(&scaled);
-    let (arm_l, _, _) = tessitura_core::geometry::build_arm(&scaled, 1.0);
-    let (arm_r, _, _) = tessitura_core::geometry::build_arm(&scaled, -1.0);
+    let (arm_l, _, wrist_l) = tessitura_core::geometry::build_arm(&scaled, 1.0);
+    let (arm_r, _, wrist_r) = tessitura_core::geometry::build_arm(&scaled, -1.0);
+    let (hand_l, hand_chains_l, hand_tail_l) =
+        tessitura_core::geometry::build_hand(&scaled, wrist_l, 1.0);
+    let (hand_r, hand_chains_r, hand_tail_r) =
+        tessitura_core::geometry::build_hand(&scaled, wrist_r, -1.0);
     let dump = |p: &tessitura_core::part::Part| -> serde_json::Value {
         serde_json::json!({
             "name": p.name,
@@ -184,6 +188,9 @@ fn cmd_t1_build(spec_path: &str, out_path: &str) {
     let out = serde_json::json!({
         "torso": dump(&torso), "pelvis": dump(&pelvis), "head_loft": dump(&head_loft),
         "arm_l": dump(&arm_l), "arm_r": dump(&arm_r),
+        "hand_l": dump(&hand_l), "hand_r": dump(&hand_r),
+        "hand_chains_l": hand_chains_l, "hand_chains_r": hand_chains_r,
+        "hand_tail_l": hand_tail_l, "hand_tail_r": hand_tail_r,
         "head": dump(&head), "anchors": anchors,
     });
     std::fs::write(out_path, serde_json::to_string(&out).expect("json")).expect("write out");
