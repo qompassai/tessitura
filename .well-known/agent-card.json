@@ -1,0 +1,70 @@
+{
+  "capabilities": {
+    "extensions": [
+      {
+        "description": "This agent's interface is MCP over stdio, not A2A. The card is a capability manifest and discovery record, not an A2A endpoint declaration; no A2A endpoint exists for this agent. The params carry the invocation facts a client config generator needs to wire this server from the card alone.",
+        "params": {
+          "generatedFrom": {
+            "date": "2026-12-11",
+            "generator": "fleet shape-cure lane C 2026-12-11 (authored from repo manifest + README; not install-generated)",
+            "sourceCommit": "e144e5d"
+          },
+          "implementation": "cli",
+          "interface": "mcp",
+          "invocation": {
+            "args": [],
+            "command": "/opt/tessitura/bin/tessitura",
+            "protocolEra": "2026-07-28",
+            "transport": "stdio"
+          },
+          "registryName": "ai.qompass/tessitura"
+        },
+        "required": false,
+        "uri": "https://qompass.ai/extensions/mcp-interface/v1"
+      }
+    ],
+    "pushNotifications": false,
+    "streaming": false
+  },
+  "defaultInputModes": [
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "application/json"
+  ],
+  "description": "Clean-room Rust rebuild of the estate's parametric character builder: a foundry spec goes in, a gated character build comes out - per build a .blend, a .glb, and a build_record.json, each pinned to the sha256 of its spec bytes, verified before any build work starts. This identity enrolment is authored from the repo: tessitura's surface is a CLI builder, not an MCP stdio server; the card is a discovery record carrying the /opt invocation of record.",
+  "documentationUrl": "https://github.com/qompassai/tessitura",
+  "name": "Tessitura",
+  "provider": {
+    "organization": "Qompass AI",
+    "url": "https://qompass.ai"
+  },
+  "skills": [
+    {
+      "description": "Consume a JSON foundry spec and produce a gated character build (.blend, .glb, build_record.json).",
+      "id": "parametric-builds",
+      "name": "Parametric character builds",
+      "tags": [
+        "mcp",
+        "tessitura"
+      ]
+    },
+    {
+      "description": "Spec-byte sha256 pinning verified before any build work starts, with schema-checked job and result records.",
+      "id": "spec-validation",
+      "name": "Spec validation",
+      "tags": [
+        "mcp",
+        "tessitura"
+      ]
+    }
+  ],
+  "supportedInterfaces": [
+    {
+      "protocolBinding": "https://qompass.ai/extensions/mcp-interface/v1",
+      "protocolVersion": "1.0",
+      "url": "/opt/tessitura/bin/tessitura"
+    }
+  ],
+  "version": "0.1.0"
+}

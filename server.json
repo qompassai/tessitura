@@ -1,0 +1,44 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "_meta": {
+    "io.modelcontextprotocol.registry/publisher-provided": {
+      "ai.qompass/identity": {
+        "about": "https://qompass.ai/about",
+        "contact": "mailto:map@qompass.ai",
+        "cratesIoMaintainer": "https://crates.io/users/PhaedrusFlow",
+        "githubMaintainer": "https://github.com/PhaedrusFlow",
+        "githubOrganization": "https://github.com/qompassai",
+        "gitlabMaintainer": "https://gitlab.com/PhaedrusFlow",
+        "huggingFace": "https://huggingface.co/qompass",
+        "mcpCatalog": "https://qompass.ai/solutions/mcp-servers/",
+        "orcid": "https://orcid.org/0000-0002-0302-4812",
+        "publisher": "Qompass AI",
+        "zenodoCommunity": "https://zenodo.org/communities/qompassai"
+      },
+      "ai.qompass/tessitura/generated-from": {
+        "date": "2026-12-11",
+        "generator": "fleet shape-cure lane C 2026-12-11 (authored from repo manifest + README; not install-generated)",
+        "sourceCommit": "e144e5d"
+      }
+    }
+  },
+  "description": "Clean-room Rust rebuild of the estate's parametric character builder: a foundry spec goes in, a gated character build comes out - per build a .blend, a .glb, and a build_record.json, each pinned to the sha256 of its spec bytes, verified before any build work starts. This identity enrolment is authored from the repo: tessitura's surface is a CLI builder, not an MCP stdio server; the card is a discovery record carrying the /opt invocation of record.",
+  "name": "ai.qompass/tessitura",
+  "packages": [
+    {
+      "identifier": "tessitura",
+      "registryType": "cargo",
+      "transport": {
+        "type": "stdio"
+      },
+      "version": "0.1.0"
+    }
+  ],
+  "repository": {
+    "source": "github",
+    "url": "https://github.com/qompassai/tessitura"
+  },
+  "title": "Tessitura",
+  "version": "0.1.0",
+  "websiteUrl": "https://github.com/qompassai/tessitura"
+}
