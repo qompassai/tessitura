@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "tessitura": {
+      "command": "/opt/tessitura/bin/tessitura",
+      "args": []
+    }
+  }
+}
