@@ -49,6 +49,90 @@ fn main() -> ExitCode {
     }
 }
 
+/// XDG config file for tessitura (Owner ruling 2026-12-15).
+///
+/// Tessitura reads `$XDG_CONFIG_HOME/tessitura/tessitura.toml` (the
+/// config home falls back to `$HOME/.config` when the variable is
+/// unset or empty). A missing file is not an error: the compiled
+/// defaults apply. A present file must parse, else the run fails
+/// naming the file. Precedence is always `--density` flag > config
+/// file > compiled default.
+///
+/// The one key today is `default_density`: the density profile the
+/// bab-* verbs use when `--density` is not given (profiles of
+/// record: cage, d22k; compiled default: cage).
+#[derive(Debug, Default, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FileConfig {
+    default_density: Option<String>,
+}
+
+/// Resolve the config file path: `$XDG_CONFIG_HOME/tessitura/tessitura.toml`,
+/// the config home falling back to `$HOME/.config`. `None` when
+/// neither variable names a home.
+fn config_file_path(
+    xdg_config_home: Option<&str>,
+    home: Option<&str>,
+) -> Option<std::path::PathBuf> {
+    let non_empty =
+        |value: Option<&str>| value.filter(|text| !text.is_empty()).map(std::path::PathBuf::from);
+    let base = non_empty(xdg_config_home)
+        .or_else(|| non_empty(home).map(|home| home.join(".config")))?;
+    Some(base.join("tessitura").join("tessitura.toml"))
+}
+
+/// Parse config file text; malformed content is an error naming the
+/// file, never a silent fall-through.
+fn parse_file_config(text: &str) -> Result<FileConfig, String> {
+    toml::from_str(text).map_err(|error| format!("tessitura.toml: {error}"))
+}
+
+/// Load the config file for this process: a missing file yields the
+/// empty config; a present file that cannot be read or parsed is an
+/// error naming the path.
+fn load_file_config() -> Result<FileConfig, String> {
+    let xdg = std::env::var("XDG_CONFIG_HOME").ok();
+    let home = std::env::var("HOME").ok();
+    let Some(path) = config_file_path(xdg.as_deref(), home.as_deref()) else {
+        return Ok(FileConfig::default());
+    };
+    match std::fs::read_to_string(&path) {
+        Ok(text) => parse_file_config(&text).map_err(|error| format!("{}: {error}", path.display())),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(FileConfig::default()),
+        Err(error) => Err(format!("{}: {error}", path.display())),
+    }
+}
+
+/// The density a bab-* verb uses when `--density` is not given: the
+/// config file's `default_density` when set, else the compiled
+/// default (cage). A config value that names no profile of record is
+/// refused by name, exactly like an unknown `--density` value.
+fn default_density() -> (tessitura_core::bab_spec::Sampling, &'static str) {
+    let config = match load_file_config() {
+        Ok(config) => config,
+        Err(e) => {
+            eprintln!("tessitura: {e}");
+            std::process::exit(2);
+        }
+    };
+    match config.default_density.as_deref() {
+        Some(name) => match tessitura_core::bab_spec::density_profile(name) {
+            Some(sampling) => (
+                sampling,
+                tessitura_core::bab_spec::profile_name(sampling)
+                    .expect("a resolved profile has a name"),
+            ),
+            None => {
+                eprintln!(
+                    "unknown density profile \"{name}\" in tessitura.toml (profiles of record: cage, d22k)"
+                );
+                std::process::exit(2);
+            }
+        },
+        None => (tessitura_core::bab_spec::Sampling::CAGE, "cage"),
+    }
+}
+
 /// Resolve a `--density <profile>` value to the sampling of
 /// record it pins (assessment §A4.0); an unknown name is
 /// refused by name.
@@ -102,7 +186,7 @@ fn bab_spec(args: &[String]) -> ExitCode {
             Ok(v) => v,
             Err(c) => return c,
         },
-        None => (tessitura_core::bab_spec::Sampling::CAGE, "cage"),
+        None => default_density(),
     };
     let doc = tessitura_core::bab_spec::neutral_spec_s(sampling);
     let text = serde_json::to_string_pretty(&doc).expect("spec serialises");
@@ -272,7 +356,7 @@ fn bab_dump(args: &[String]) -> ExitCode {
             Ok(v) => v,
             Err(c) => return c,
         },
-        None => (tessitura_core::bab_spec::Sampling::CAGE, "cage"),
+        None => default_density(),
     };
     let tables = if perturb {
         tessitura_core::bab_geometry::BabTables::planted_perturbation()
@@ -357,7 +441,7 @@ fn bab_build(args: &[String]) -> ExitCode {
             Ok(v) => v,
             Err(c) => return c,
         },
-        None => (tessitura_core::bab_spec::Sampling::CAGE, "cage"),
+        None => default_density(),
     };
     let gains_source = if census_path.is_some() {
         "derive"
@@ -858,7 +942,7 @@ fn bab_seat(args: &[String]) -> ExitCode {
             Ok(v) => v,
             Err(c) => return c,
         },
-        None => (tessitura_core::bab_spec::Sampling::CAGE, "cage"),
+        None => default_density(),
     };
     let report =
         tessitura_core::bab_seat::seat_report_s(&head_spec, plant, &factory_scaled, sampling);
@@ -1513,5 +1597,36 @@ fn fieldcheck_integrated(args: &[String]) -> ExitCode {
             eprintln!("cannot write {path}: {e}");
             ExitCode::from(2)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ok_config_file_path_resolution() {
+        assert_eq!(
+            config_file_path(Some("/xdg"), Some("/h")),
+            Some(std::path::PathBuf::from("/xdg/tessitura/tessitura.toml"))
+        );
+        assert_eq!(
+            config_file_path(None, Some("/h")),
+            Some(std::path::PathBuf::from("/h/.config/tessitura/tessitura.toml"))
+        );
+        assert_eq!(
+            config_file_path(Some(""), Some("/h")),
+            Some(std::path::PathBuf::from("/h/.config/tessitura/tessitura.toml"))
+        );
+        assert_eq!(config_file_path(None, None), None);
+    }
+
+    #[test]
+    fn ok_parse_file_config_round_trip_and_refusals() {
+        let parsed = parse_file_config("default_density = \"d22k\"\n").expect("parse");
+        assert_eq!(parsed.default_density.as_deref(), Some("d22k"));
+        assert_eq!(parse_file_config("").expect("empty"), FileConfig::default());
+        assert!(parse_file_config("default_density = 42\n").is_err());
+        assert!(parse_file_config("bogus_key = 1\n").is_err());
     }
 }
